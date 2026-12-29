@@ -1,0 +1,26 @@
+original: public-ok 15 01 02 07 08 03 04 05 06 13 09 10 11 12 14 
+finished_pods_are_released_twice: public-ok 15 04 
+events_name_the_pods_of_others: public-ok 15 08 
+cached_filter_forgets_the_tenant: public-ok 15 01 02 
+bind_checks_only_the_owner_and_room: public-ok 15 09 
+affinity_looks_at_everybody: public-ok 15 09 
+exceeded_quota_blocks_what_does_not_grow: public-ok 15 03 04 
+init_is_not_checked_against_quotas: public-ok 15 03 05 
+foreign_namespaces_are_denied: public-ok 15 02 07 13 
+namespace_moves_with_its_places: public-ok 15 02 
+guarantees_are_judged_before_anyone_leaves: public-ok 15 12 
+move_ignores_the_limit_of_the_tenant: public-ok 15 04 05 14 
+node_changes_hands_with_its_pods: public-ok 15 02 
+refused_resize_stays_charged: public-ok 15 14 
+resize_accepts_negative_quantities: public-ok 15 07 
+priorities_count_between_tenants: public-ok 15 10 
+resize_ignores_the_limit_of_the_tenant: public-ok 15 03 05 
+sums_wrap_around: public-ok 15 05 
+reference: public-ok PASS
+uids_count_the_pods_of_everybody: public-ok 15 08 06 14 
+the_pod_to_be_near_to_may_leave: public-ok 15 11 
+toleration_opens_dedicated_nodes: public-ok 15 01 02 
+workloads_stop_only_at_the_namespace_quota: public-ok 15 13 
+workloads_outlive_their_namespace: public-ok 15 06 
+joined_cache_key_is_ambiguous: public-ok 06 
+spared_pods_are_not_judged_again: public-ok 15 12 

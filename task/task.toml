@@ -1,0 +1,25 @@
+schema_version = "1.4"
+
+[task]
+name = "berth/tenant-isolation-and-quota-bypass"
+description = "Close the tenant isolation and quota holes of a small multi-tenant container scheduler"
+keywords = ["security-patching", "orchestration", "scheduler", "multi-tenancy", "quota", "preemption", "go"]
+
+[metadata]
+category = "security-patching"
+domain = "orchestration-scheduler"
+difficulty = "expert"
+language = "go"
+license = "MIT"
+
+[agent]
+timeout_sec = 5400.0
+
+[verifier]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 4096

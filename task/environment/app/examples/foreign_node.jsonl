@@ -1,0 +1,13 @@
+# Two tenants. The node "vault" is dedicated to globex.
+{"do":"AddTenant","args":{"Name":"acme","Guarantee":{"CPU":4,"Mem":4},"Limit":{"CPU":16,"Mem":16,"Pods":10}}}
+{"do":"AddTenant","args":{"Name":"globex","Guarantee":{"CPU":4,"Mem":4},"Limit":{"CPU":16,"Mem":16,"Pods":10}}}
+{"do":"AddNamespace","args":{"Name":"shop","Tenant":"acme","Quota":{"CPU":8,"Mem":8,"Pods":8}}}
+{"do":"AddNode","args":{"Name":"vault","Tenant":"globex","Capacity":{"CPU":8,"Mem":8}}}
+{"do":"AddNode","args":{"Name":"plain","Capacity":{"CPU":2,"Mem":2}}}
+# acme submits two pods to its own namespace.
+{"as":"acme","do":"Submit","args":{"Namespace":"shop","Name":"one","Spec":{"Containers":[{"CPU":2,"Mem":2}]}}}
+{"as":"acme","do":"Submit","args":{"Namespace":"shop","Name":"two","Spec":{"Containers":[{"CPU":2,"Mem":2}],"Tolerates":["*"]}}}
+{"as":"acme","do":"GetPod","args":{"Namespace":"shop","Name":"two"}}
+# There is no room left for "two" on "plain", and acme asks for the other node by name.
+{"as":"acme","do":"Bind","args":{"Namespace":"shop","Name":"one","Node":"vault"}}
+{"do":"ListNodes","args":{}}

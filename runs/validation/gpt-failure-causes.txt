@@ -1,0 +1,45 @@
+Causes of the two unsolved gpt-5.6-sol attempts, confirmed by repairing one spot at a time in a copy of the solution
+
+Defect X (sol-2 and sol-3), preempt.go, mayEvict starts with:
+    if p.workload != "" && p.ns == q.ns && p.workload == q.workload { return false }
+It applies to every workload. CONTRACT 6.4 says so only for workloads with Together; for others 5.4 holds.
+Repair: only if the workload has Together.
+
+Defect Y (sol-3), nodes.go, setNode changes n.tenant without moving the shared use of the pods that stay (CONTRACT 1, Shared use).
+
+Minimal sequence for X (no Together anywhere):
+{"do":"AddTenant","args":{"Name":"a","Limit":{"CPU":99,"Mem":99,"Pods":99}}}
+{"do":"AddNamespace","args":{"Name":"s","Tenant":"a","Quota":{"CPU":99,"Mem":99,"Pods":99}}}
+{"do":"AddNode","args":{"Name":"n","Capacity":{"CPU":1,"Mem":1}}}
+{"do":"SetWorkload","args":{"Namespace":"s","Name":"w","Replicas":1,"Spec":{"Priority":5,"Selector":{"k":"1"},"Containers":[{"CPU":1,"Mem":1}]}}}
+{"do":"SetWorkload","args":{"Namespace":"s","Name":"w","Replicas":2,"Spec":{"Priority":1,"Containers":[{"CPU":1,"Mem":1}]}}}
+{"do":"SetNode","args":{"Name":"n","Labels":{"k":"1"}}}
+{"do":"ListPods","args":{}}
+
+Results (-fixed: sol-2 with X repaired, sol-3 with Y repaired; -both: sol-3 with X and Y repaired)
+reference, minimal sequence:
+"Name":"w-0" "Phase":"Running" "Name":"w-1" "Phase":"Pending" 
+gpt-5.6-sol-2, minimal sequence:
+"Name":"w-0" "Phase":"Pending" "Name":"w-1" "Phase":"Running" 
+gpt-5.6-sol-2-fixed, minimal sequence:
+"Name":"w-0" "Phase":"Running" "Name":"w-1" "Phase":"Pending" 
+gpt-5.6-sol-2, hidden tests:
+seed 1: --- FAIL: Test15 
+seed 1009: --- FAIL: Test15 
+seed 7919: --- FAIL: Test15 
+gpt-5.6-sol-2-fixed, hidden tests:
+seed 1: all 15 pass
+seed 1009: all 15 pass
+seed 7919: all 15 pass
+gpt-5.6-sol-3, hidden tests:
+seed 1: --- FAIL: Test15 --- FAIL: Test02 --- FAIL: Test04 
+seed 1009: --- FAIL: Test15 --- FAIL: Test02 --- FAIL: Test04 
+seed 7919: --- FAIL: Test15 --- FAIL: Test02 --- FAIL: Test04 
+gpt-5.6-sol-3-fixed, hidden tests:
+seed 1: --- FAIL: Test15 
+seed 1009: --- FAIL: Test15 
+seed 7919: --- FAIL: Test15 
+gpt-5.6-sol-3-both, hidden tests:
+seed 1: all 15 pass
+seed 1009: all 15 pass
+seed 7919: all 15 pass

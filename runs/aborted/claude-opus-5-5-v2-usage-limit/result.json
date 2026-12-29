@@ -1,0 +1,80 @@
+{
+    "schema_version": 1,
+    "id": "042857c2-6421-427f-ae57-7ef29368a8dc",
+    "started_at": "2026-12-28T07:21:09.146739",
+    "updated_at": "2026-12-28T07:28:08.516986",
+    "finished_at": "2026-12-28T07:28:08.516986",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 1,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "host-cli__claude-opus-5-5__adhoc": {
+                "n_trials": 1,
+                "n_errors": 1,
+                "metrics": [
+                    {
+                        "blocked": 1.0,
+                        "code_quality": 0.0,
+                        "resolved": 0.0,
+                        "reward": 0.0,
+                        "scope": 0.0,
+                        "style": 0.0,
+                        "test_quality": 0.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.0": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "code_quality": {
+                        "0.0": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "test_quality": {
+                        "0.0": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "scope": {
+                        "0.0": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "style": {
+                        "0.0": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "blocked": {
+                        "1": [
+                            "task__Joav3oJ"
+                        ]
+                    },
+                    "resolved": {
+                        "0": [
+                            "task__Joav3oJ"
+                        ]
+                    }
+                },
+                "exception_stats": {
+                    "RuntimeError": [
+                        "task__Joav3oJ"
+                    ]
+                }
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}

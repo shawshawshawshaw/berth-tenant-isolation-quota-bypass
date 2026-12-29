@@ -1,0 +1,80 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.17kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+#2 ...
+
+#3 [internal] load metadata for docker.io/library/golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437
+#3 DONE 218.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+#2 DONE 218.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B 0.4s
+#4 transferring context: 2B 0.4s done
+#4 DONE 0.4s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [python 1/1] FROM docker.io/library/python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+#6 resolve docker.io/library/python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0
+#6 resolve docker.io/library/python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0 0.0s done
+#6 DONE 0.1s
+
+#7 [stage-1 1/8] FROM docker.io/library/golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437
+#7 resolve docker.io/library/golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437 0.0s done
+#7 DONE 0.1s
+
+#8 [stage-1 2/8] COPY --from=python /usr/local/bin/python3.12 /usr/local/bin/python3
+#8 CACHED
+
+#9 [stage-1 3/8] COPY --from=python /usr/local/lib/libpython3.12.so.1.0 /usr/local/lib/
+#9 CACHED
+
+#10 [stage-1 4/8] COPY --from=python /usr/local/lib/python3.12 /usr/local/lib/python3.12
+#10 CACHED
+
+#5 [internal] load build context
+#5 ...
+
+#11 [stage-1 5/8] RUN ldconfig && python3 -c "import json, hashlib, tempfile, subprocess, concurrent.futures"
+#11 DONE 0.7s
+
+#12 [stage-1 6/8] WORKDIR /app
+#12 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 72.16kB 1.2s done
+#5 DONE 1.3s
+
+#13 [stage-1 7/8] COPY app/ /app/
+#13 DONE 0.1s
+
+#14 [stage-1 8/8] RUN GOCACHE=/tmp/check sh -c 'go vet ./... && test -z "$(gofmt -l .)" && go test ./...'     && rm -rf /tmp/check     && go build std
+#14 ...
+
+#7 [stage-1 1/8] FROM docker.io/library/golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437
+#7 CACHED
+
+#14 [stage-1 8/8] RUN GOCACHE=/tmp/check sh -c 'go vet ./... && test -z "$(gofmt -l .)" && go test ./...'     && rm -rf /tmp/check     && go build std
+#14 11.37 ?   	berth	[no test files]
+#14 11.39 ?   	berth/cmd/berth	[no test files]
+#14 11.92 ok  	berth/tests	0.002s
+#14 DONE 27.9s
+
+#15 exporting to image
+#15 exporting layers
+#15 exporting layers 6.0s done
+#15 exporting manifest sha256:d274a6d07112200bb0ca747be7caa4dbbf785d9e2b36b295cc02a153ad6b3087 0.0s done
+#15 exporting config sha256:f187dbfd79af8010fb023ed6f5178cd732b68f59cccbe94c9dd0f83889af14bf 0.0s done
+#15 exporting attestation manifest sha256:a02bf5f57695dcc7c731553f8a55806e3c93d87a470fa1b1d55b9e4274709846 0.0s done
+#15 exporting manifest list sha256:d002c5a2ad58e6927958cca3d4054e91d04a66bdc050ae74ed4d6748b6ff59dd 0.0s done
+#15 naming to docker.io/library/berth-task:latest done
+#15 unpacking to docker.io/library/berth-task:latest
+#15 unpacking to docker.io/library/berth-task:latest 2.1s done
+#15 DONE 8.3s

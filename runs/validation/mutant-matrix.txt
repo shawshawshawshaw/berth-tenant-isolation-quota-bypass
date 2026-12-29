@@ -1,0 +1,35 @@
+affinity_looks_at_everybody: public-ok 15 09 
+bind_checks_only_the_owner_and_room: public-ok 15 09 
+branches_see_the_nodes_of_each_other: public-ok 15 01 08 
+cached_filter_forgets_the_tenant: public-ok 15 01 02 
+cached_filter_outlives_a_move_of_a_tenant: public-ok 15 02 
+claims_are_judged_between_the_tenants_of_the_pods: public-ok 15 10 12 
+events_name_the_pods_of_others: public-ok 15 08 
+exceeded_quota_blocks_what_does_not_grow: public-ok 15 03 04 
+failed_groups_keep_their_evictions: public-ok 15 13 
+finished_pods_are_released_twice: public-ok 15 04 
+foreign_namespaces_are_denied: public-ok 15 02 07 13 
+guarantees_are_judged_before_anyone_leaves: public-ok 15 12 
+incomplete_groups_are_started: public-ok 15 13 
+init_is_not_checked_against_quotas: public-ok 15 03 05 
+joined_cache_key_is_ambiguous: public-ok 06 
+limits_stop_at_the_parent: public-ok 15 03 
+moves_are_judged_where_nothing_rises: public-ok 15 04 
+moves_ignore_the_limits: public-ok 15 04 05 14 
+namespace_moves_with_its_places: public-ok 15 02 
+node_changes_hands_with_its_pods: public-ok 15 02 
+original: public-ok 15 01 02 07 08 03 04 05 06 13 09 10 11 12 14 
+priorities_count_between_tenants: public-ok 15 10 12 
+reference: public-ok PASS
+refused_resize_stays_charged: public-ok 15 14 
+resize_accepts_negative_quantities: public-ok 15 07 
+resize_ignores_the_limit_of_the_tenant: public-ok 15 03 05 
+service_ignores_the_tree: public-ok 15 10 
+spared_pods_are_not_judged_again: public-ok 15 12 
+sums_wrap_around: public-ok 15 05 
+tenant_moves_with_its_places: public-ok 15 02 
+the_pod_to_be_near_to_may_leave: public-ok 15 11 
+toleration_opens_dedicated_nodes: public-ok 15 01 02 
+uids_count_the_pods_of_everybody: public-ok 15 08 06 14 
+workloads_outlive_their_namespace: public-ok 15 06 
+workloads_stop_only_at_the_namespace_quota: public-ok 15 03 13 

@@ -1,0 +1,127 @@
+{
+  "reward": 0.9,
+  "code_quality": 23.333333333333332,
+  "test_quality": 20.0,
+  "scope": 23.333333333333332,
+  "style": 23.333333333333332,
+  "blocked": 0,
+  "resolved": 0,
+  "blocked_reasons": [],
+  "hidden_passed": 14,
+  "details": {
+    "hidden": {
+      "Test01_DedicatedNodesStayClosed": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test02_NodesAndNamespacesChangeHands": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test03_WhatIsCharged": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test04_ChargesFollowThePods": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test05_HugeQuantities": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test06_NamesAndNumbers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test07_ErrorsDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test08_AnswersDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test09_NearAndApart": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test10_WhoIsServedFirst": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test11_EvictionWithinATenant": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test12_EvictionAcrossTenants": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test13_Workloads": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test14_RefusedCallsAndCopies": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test15_RandomCallsMatchTheModel": {
+        "state": "failed",
+        "detail": "no receipt from the end of the test\n=== RUN   Test15_RandomCallsMatchTheModel\n    fuzz_test.go:819: HIDDEN_SEED=1, run 1 differs; shortest sequence found:\n        c.Do(berth.Caller{}, berth.AddTenant{Name: \"u\", Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.AddNode{Name: \"n2\", Capacity: berth.Res{CPU: 4, Mem: 4}, Labels: map[string]string{}})\n        c.Do(berth.Caller{}, berth.AddNamespace{Name: \"c\", Tenant: \"u\", Quota: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 2}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.Submit{Namespace: \"c\", Name: \"y\", Spec: berth.PodSpec{Priority: 1, Containers: []berth.Res{berth.Res{CPU: 1, Mem: 1}}}})\n        c.Do(berth.Caller{}, berth.RemoveNode{Name: \"n2\"})\n        \n        at the last call:\n        state after the last call, seen by berth.Caller{} through berth.ListEvents{Namespace: \"c\"}\n        model: []berth.Event{berth.Event{Seq: 1, Pod: \"y\", Kind: \"created\"}, berth.Event{Seq: 2, Pod: \"y\", Kind: \"placed\", Node: \"n2\"}, berth.Event{Seq: 3, Pod: \"y\", Kind: \"evicted\", Node: \"n2\"}}, <nil>\n        berth: []berth.Event{berth.Event{Seq: 1, Pod: \"y\", Kind: \"created\"}, berth.Event{Seq: 2, Pod: \"y\", Kind: \"placed\"}, berth.Event{Seq: 3, Pod: \"y\", Kind: \"evicted\"}}, <nil>\n--- FAIL: Test15_RandomCallsMatchTheModel (0.01s)\nFAIL"
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/quota_atomicity_regression_test.go",
+        "tests/scheduler_isolation_regression_test.go",
+        "tests/security_regression_test.go"
+      ],
+      "mutants_total": 24,
+      "valid_cases": 17,
+      "invalid_cases": 0,
+      "fails_on_original": true,
+      "mutants_killed": {
+        "affinity_looks_at_everybody": true,
+        "bind_checks_only_the_owner_and_room": false,
+        "cached_filter_forgets_the_tenant": true,
+        "events_name_the_pods_of_others": true,
+        "exceeded_quota_blocks_what_does_not_grow": false,
+        "finished_pods_are_released_twice": true,
+        "foreign_namespaces_are_denied": true,
+        "guarantees_are_judged_before_anyone_leaves": false,
+        "init_is_not_checked_against_quotas": true,
+        "joined_cache_key_is_ambiguous": false,
+        "move_ignores_the_limit_of_the_tenant": true,
+        "namespace_moves_with_its_places": true,
+        "node_changes_hands_with_its_pods": true,
+        "priorities_count_between_tenants": true,
+        "refused_resize_stays_charged": true,
+        "resize_accepts_negative_quantities": true,
+        "resize_ignores_the_limit_of_the_tenant": true,
+        "spared_pods_are_not_judged_again": false,
+        "sums_wrap_around": false,
+        "the_pod_to_be_near_to_may_leave": false,
+        "toleration_opens_dedicated_nodes": true,
+        "uids_count_the_pods_of_everybody": true,
+        "workloads_outlive_their_namespace": true,
+        "workloads_stop_only_at_the_namespace_quota": false
+      }
+    },
+    "scope": {
+      "outside_allowlist": [],
+      "api_changes": [],
+      "changed_lines": 289,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "vet": "clean",
+      "gofmt": "clean",
+      "new_suppressions": [],
+      "new_banned": {},
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 19.1
+}

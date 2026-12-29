@@ -1,0 +1,6 @@
+reference vs independent model, V2; every reply and the full state seen by the operator and every tenant are compared after each call
+seed 1: 2500 runs of 60 calls, no difference
+seed 4: 2500 runs of 60 calls, no difference
+seed 1009: 2500 runs of 60 calls, no difference
+seed 7919: 2500 runs of 60 calls, no difference
+total 600000 calls

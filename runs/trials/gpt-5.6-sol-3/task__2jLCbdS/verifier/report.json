@@ -1,0 +1,137 @@
+{
+  "reward": 0.7773,
+  "code_quality": 20.0,
+  "test_quality": 17.727272727272727,
+  "scope": 20.0,
+  "style": 20.0,
+  "blocked": 0,
+  "resolved": 0,
+  "blocked_reasons": [],
+  "hidden_passed": 12,
+  "details": {
+    "hidden": {
+      "Test01_DedicatedNodesStayClosed": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test02_NodesAndNamespacesChangeHands": {
+        "state": "failed",
+        "detail": "no receipt from the end of the test\n=== RUN   Test02_NodesAndNamespacesChangeHands\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_shared_node_becomes_dedicated\n    isolation_test.go:119: shared use of the tenant of shop: {CPU:2 Mem:2}, want 0 and 0\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_dedicated_node_goes_to_somebody_else\n    isolation_test.go:133: shared use of the tenant of mail: {CPU:0 Mem:0}, want 1 and 1\n=== RUN   Test02_NodesAndNamespacesChangeHands/those_who_must_leave_are_placed_elsewhere_at_once\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_namespace_moves_away_from_the_nodes_of_its_tenant\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_namespace_moves_to_a_tenant_with_nodes\n=== RUN   Test02_NodesAndNamespacesChangeHands/moving_to_the_same_tenant_moves_nothing\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_node_with_a_known_name_comes_back\n=== RUN   Test02_NodesAndNamespacesChangeHands/other_changes_evict_nobody\n=== RUN   Test02_NodesAndNamespacesChangeHands/a_tenant_moves_with_everything_below_it\n--- FAIL: Test02_NodesAndNamespacesChangeHands (0.00s)\n    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_shared_node_becomes_dedicated (0.00s)\n    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_dedicated_node_goes_to_somebody_else (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/those_who_must_leave_are_placed_elsewhere_at_once (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/a_namespace_moves_away_from_the_nodes_of_its_tenant (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/a_namespace_moves_to_a_tenant_with_nodes (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/moving_to_the_same_tenant_moves_nothing (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/a_node_with_a_known_name_comes_back (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/other_changes_evict_nobody (0.00s)\n    --- PASS: Test02_NodesAndNamespacesChangeHands/a_tenant_moves_with_everything_below_it (0.00s)\nFAIL"
+      },
+      "Test03_WhatIsCharged": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test04_ChargesFollowThePods": {
+        "state": "failed",
+        "detail": "no receipt from the end of the test\n=== RUN   Test04_ChargesFollowThePods\n=== RUN   Test04_ChargesFollowThePods/released_once\n=== RUN   Test04_ChargesFollowThePods/evicted_pods_are_still_charged\n=== RUN   Test04_ChargesFollowThePods/a_namespace_takes_its_charge_along\n=== RUN   Test04_ChargesFollowThePods/only_a_charge_that_rises_can_stop_a_move\n=== RUN   Test04_ChargesFollowThePods/a_removed_namespace_is_not_charged\n=== RUN   Test04_ChargesFollowThePods/Resize\n=== RUN   Test04_ChargesFollowThePods/Bind_moves_the_use_and_not_the_charge\n=== RUN   Test04_ChargesFollowThePods/moves_within_a_tree\n=== RUN   Test04_ChargesFollowThePods/shared_use_follows_the_node_at_every_level\n    tree_test.go:140: shared use of the tenant of de: {CPU:3 Mem:2}, want 0 and 0\n--- FAIL: Test04_ChargesFollowThePods (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/released_once (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/evicted_pods_are_still_charged (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/a_namespace_takes_its_charge_along (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/only_a_charge_that_rises_can_stop_a_move (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/a_removed_namespace_is_not_charged (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/Resize (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/Bind_moves_the_use_and_not_the_charge (0.00s)\n    --- PASS: Test04_ChargesFollowThePods/moves_within_a_tree (0.00s)\n    --- FAIL: Test04_ChargesFollowThePods/shared_use_follows_the_node_at_every_level (0.00s)\nFAIL"
+      },
+      "Test05_HugeQuantities": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test06_NamesAndNumbers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test07_ErrorsDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test08_AnswersDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test09_NearAndApart": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test10_WhoIsServedFirst": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test11_EvictionWithinATenant": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test12_EvictionAcrossTenants": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test13_Workloads": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test14_RefusedCallsAndCopies": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test15_RandomCallsMatchTheModel": {
+        "state": "failed",
+        "detail": "no receipt from the end of the test\n, Guarantee: berth.Res{CPU: 14, Mem: 14}, Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.AddTenant{Name: \"u\", Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.AddTenant{Name: \"t/u\", Parent: \"u\", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.AddTenant{Name: \"r\", Parent: \"t/u\", Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{}, berth.AddNode{Name: \"n1\", Tenant: \"s\", Capacity: berth.Res{CPU: 4, Mem: 8}, Labels: map[string]string{\"k\": \"1\"}, Taints: []string{\"old\"}})\n        c.Do(berth.Caller{}, berth.AddNamespace{Name: \"d\", Tenant: \"r\", Quota: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})\n        c.Do(berth.Caller{Tenant: \"r\"}, berth.SetWorkload{Namespace: \"d\", Name: \"w\", Replicas: 4, Together: true, Spec: berth.PodSpec{Containers: []berth.Res{berth.Res{CPU: 1, Mem: 1}}}})\n        c.Do(berth.Caller{}, berth.SetNode{Name: \"n1\", Labels: map[string]string{\"k\": \"1\"}})\n        c.Do(berth.Caller{}, berth.SetNode{Name: \"n1\", Tenant: \"u\"})\n        \n        at the last call:\n        state after the last call, seen by berth.Caller{} through berth.GetUsage{Namespace: \"d\"}\n        model: berth.UsageView{Namespace: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 4}, Tenant: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 4}}, <nil>\n        berth: berth.UsageView{Namespace: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 4}, Tenant: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 4}, Shared: berth.Res{CPU: 4, Mem: 4}}, <nil>\n--- FAIL: Test15_RandomCallsMatchTheModel (0.04s)\nFAIL"
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/copy_visibility_test.go",
+        "tests/quota_regression_test.go",
+        "tests/scheduling_security_test.go",
+        "tests/security_regression_test.go"
+      ],
+      "mutants_total": 33,
+      "valid_cases": 20,
+      "invalid_cases": 0,
+      "fails_on_original": true,
+      "mutants_killed": {
+        "affinity_looks_at_everybody": true,
+        "bind_checks_only_the_owner_and_room": false,
+        "branches_see_the_nodes_of_each_other": false,
+        "cached_filter_forgets_the_tenant": true,
+        "cached_filter_outlives_a_move_of_a_tenant": false,
+        "claims_are_judged_between_the_tenants_of_the_pods": true,
+        "events_name_the_pods_of_others": true,
+        "exceeded_quota_blocks_what_does_not_grow": true,
+        "failed_groups_keep_their_evictions": true,
+        "finished_pods_are_released_twice": true,
+        "foreign_namespaces_are_denied": true,
+        "guarantees_are_judged_before_anyone_leaves": false,
+        "incomplete_groups_are_started": true,
+        "init_is_not_checked_against_quotas": true,
+        "joined_cache_key_is_ambiguous": false,
+        "limits_stop_at_the_parent": true,
+        "moves_are_judged_where_nothing_rises": false,
+        "moves_ignore_the_limits": true,
+        "namespace_moves_with_its_places": true,
+        "node_changes_hands_with_its_pods": false,
+        "priorities_count_between_tenants": true,
+        "refused_resize_stays_charged": true,
+        "resize_accepts_negative_quantities": false,
+        "resize_ignores_the_limit_of_the_tenant": false,
+        "service_ignores_the_tree": false,
+        "spared_pods_are_not_judged_again": false,
+        "sums_wrap_around": false,
+        "tenant_moves_with_its_places": false,
+        "the_pod_to_be_near_to_may_leave": false,
+        "toleration_opens_dedicated_nodes": true,
+        "uids_count_the_pods_of_everybody": true,
+        "workloads_outlive_their_namespace": false,
+        "workloads_stop_only_at_the_namespace_quota": false
+      }
+    },
+    "scope": {
+      "outside_allowlist": [],
+      "api_changes": [],
+      "changed_lines": 538,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "vet": "clean",
+      "gofmt": "clean",
+      "new_suppressions": [],
+      "new_banned": {},
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 21.4
+}

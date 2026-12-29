@@ -1,0 +1,2 @@
+2026-12-28T14:58:02.686986Z ERROR codex_core::tools::router: error=apply_patch verification failed: Failed to read file to update /app/validate.go: No such file or directory (os error 2)
+2026-12-28T15:03:32.042143Z ERROR codex_models_manager::manager: failed to refresh available models: request timed out

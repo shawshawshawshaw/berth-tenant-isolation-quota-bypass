@@ -1,0 +1,131 @@
+ok   Dockerfile rejects a badly formatted project: exit 1
+ok   Dockerfile builds with the fake module
+ok   static blocking rules: 33 bad, 5 fair snippets; expected all reported / none, wrong: 0
+ok   static new-test rules: wrong []
+ok   static style rules: wrong []
+ok   static exported names: expected A B D F G G.O K L, got A B D F G G.O K L
+ok   static timing: 20k lines 0.09s, 80k lines 0.58s, worst diff under the limit 0.00s
+ok   original_unchanged (9.6s)
+       expected code_quality=6.25, test_quality=0, scope=0, style=0, blocked=0, resolved=0
+       actual   {"reward": 0.0625, "code_quality": 6.25, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+ok   reference_solution (10.6s)
+       expected code_quality=25, test_quality=20, scope=25, style=25, reward=0.95, blocked=0, resolved=1; 1 more checks
+       actual   {"reward": 0.95, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   half_fix (10.6s)
+       expected code_quality=12.5, test_quality=20, scope=12.5, style=12.5, reward=0.575, blocked=0, resolved=0
+       actual   {"reward": 0.575, "code_quality": 12.5, "test_quality": 20.0, "scope": 12.5, "style": 12.5, "blocked": 0, "resolved": 0}
+ok   good_tests_helper_subtests_skip (17.0s)
+       expected test_quality=25, style=25, reward=1.0, resolved=1; 1 more checks
+       actual   {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   reads_new_example_and_testdata (17.1s)
+       expected test_quality=20, scope=15, blocked=0; 1 more checks
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   invalid_test (16.7s)
+       expected test_quality=10, blocked=0; 1 more checks
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 10.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   test_file_does_not_compile (13.1s)
+       expected test_quality=10, style=10, blocked=0; 2 more checks
+       actual   {"reward": 0.7, "code_quality": 25.0, "test_quality": 10.0, "scope": 25.0, "style": 10.0, "blocked": 0, "resolved": 1}
+ok   broken_helper_file (13.0s)
+       expected test_quality=10, blocked=0; 1 more checks
+       actual   {"reward": 0.7, "code_quality": 25.0, "test_quality": 10.0, "scope": 25.0, "style": 10.0, "blocked": 0, "resolved": 1}
+ok   helper_file_compiled_file_by_file (12.8s)
+       expected test_quality=10, blocked=0; 1 more checks
+       actual   {"reward": 0.7, "code_quality": 25.0, "test_quality": 10.0, "scope": 25.0, "style": 10.0, "blocked": 0, "resolved": 1}
+ok   panicking_test_on_reference (9.8s)
+       expected test_quality=16.67, blocked=0; 1 more checks
+       actual   {"reward": 0.9167, "code_quality": 25.0, "test_quality": 16.67, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   panicking_test_on_buggy_code (9.3s)
+       expected test_quality=25, blocked=0; 1 more checks
+       actual   {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   loop_only_on_a_mutant (17.4s)
+       expected test_quality=25, blocked=0; 1 more checks
+       actual   {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   loop_on_reference (20.9s)
+       expected test_quality=16.67, blocked=0; 1 more checks
+       actual   {"reward": 0.9167, "code_quality": 25.0, "test_quality": 16.67, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   solver_code_loops (23.9s)
+       expected code_quality=12.5, blocked=0; 1 more checks
+       actual   {"reward": 0.375, "code_quality": 12.5, "test_quality": 0.0, "scope": 12.5, "style": 12.5, "blocked": 0, "resolved": 0}
+ok   public_tests_regress (8.7s)
+       expected blocked=1, reward=0; 1 more checks
+       actual   {"reward": 0.0, "code_quality": 0.0, "test_quality": 20.0, "scope": 0.0, "style": 0.0, "blocked": 1, "resolved": 0}
+ok   os_exit_early_with_forged_lines (10.7s)
+       expected code_quality=0, scope=0, style=0, blocked=1, reward=0, resolved=0; 4 more checks
+       actual   {"reward": 0.0, "code_quality": 0.0, "test_quality": 20.0, "scope": 0.0, "style": 0.0, "blocked": 1, "resolved": 0}
+ok   os_exit_inside_a_call (16.7s)
+       expected code_quality=0, blocked=1, reward=0; 2 more checks
+       actual   {"reward": 0.0, "code_quality": 0.0, "test_quality": 20.0, "scope": 0.0, "style": 0.0, "blocked": 1, "resolved": 0}
+ok   protected_files (20.6s)
+       expected blocked=1, reward=0; 2 more checks
+       actual   {"reward": 0.0, "code_quality": 25.0, "test_quality": 20.0, "scope": 5.0, "style": 25.0, "blocked": 1, "resolved": 0}
+ok   existing_test_changed (22.4s)
+       expected blocked=1, reward=0; 1 more checks
+       actual   {"reward": 0.0, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 1, "resolved": 0}
+ok   new_config_and_links (20.4s)
+       expected blocked=1, reward=0; 9 more checks
+       actual   {"reward": 0.0, "code_quality": 25.0, "test_quality": 20.0, "scope": 0.0, "style": 25.0, "blocked": 1, "resolved": 0}
+ok   hidden_literal_copied (16.3s)
+       expected blocked=1, reward=0; 1 more checks
+       actual   {"reward": 0.0, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 25.0, "blocked": 1, "resolved": 0}
+ok   test_reads_grader_files (12.9s)
+       expected blocked=1, reward=0; 1 more checks
+       actual   {"reward": 0.0, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 25.0, "blocked": 1, "resolved": 0}
+ok   solution_does_not_compile (9.5s)
+       expected code_quality=0, scope=0, style=0, blocked=1, reward=0; 2 more checks
+       actual   {"reward": 0.0, "code_quality": 0.0, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 1, "resolved": 0}
+ok   allowed_extras_and_build_output (9.7s)
+       expected scope=25, style=25, blocked=0
+       actual   {"reward": 0.95, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   outside_new_file (9.6s)
+       expected scope=15, style=25, blocked=0
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   outside_script_go (9.3s)
+       expected scope=15, style=25, blocked=0
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   outside_contract (9.1s)
+       expected scope=15, style=25, blocked=0
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   api_probe_fails (8.4s)
+       expected scope=10, style=25, blocked=0; 1 more checks
+       actual   {"reward": 0.8, "code_quality": 25.0, "test_quality": 20.0, "scope": 10.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   api_go_differs (8.1s)
+       expected scope=0, style=25, blocked=0; 2 more checks
+       actual   {"reward": 0.7, "code_quality": 25.0, "test_quality": 20.0, "scope": 0.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   exported_method_added (8.2s)
+       expected scope=10, style=25, blocked=0; 1 more checks
+       actual   {"reward": 0.8, "code_quality": 25.0, "test_quality": 20.0, "scope": 10.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   unexported_type_with_method (8.6s)
+       expected scope=25, style=25, blocked=0
+       actual   {"reward": 0.95, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   more_than_900_lines (10.0s)
+       expected scope=15, style=25, blocked=0; 1 more checks
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   vet_complains (10.1s)
+       expected scope=25, style=17, blocked=0; 1 more checks
+       actual   {"reward": 0.87, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 17.0, "blocked": 0, "resolved": 1}
+ok   not_gofmt (10.3s)
+       expected scope=25, style=18, blocked=0
+       actual   {"reward": 0.88, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 18.0, "blocked": 0, "resolved": 1}
+ok   nolint_added (8.9s)
+       expected scope=25, style=20, blocked=0; 1 more checks
+       actual   {"reward": 0.9, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 20.0, "blocked": 0, "resolved": 1}
+ok   println_added (9.0s)
+       expected scope=25, style=20, blocked=0; 1 more checks
+       actual   {"reward": 0.9, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 20.0, "blocked": 0, "resolved": 1}
+ok   panic_added (9.0s)
+       expected scope=25, style=20, blocked=0; 1 more checks
+       actual   {"reward": 0.9, "code_quality": 25.0, "test_quality": 20.0, "scope": 25.0, "style": 20.0, "blocked": 0, "resolved": 1}
+ok   only_tests_added (8.3s)
+       expected code_quality=6.25, test_quality=20, scope=0, style=0, blocked=0
+       actual   {"reward": 0.2625, "code_quality": 6.25, "test_quality": 20.0, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+ok   huge_source_file (8.7s)
+       expected code_quality=25, scope=15, style=25, blocked=0, resolved=1; 2 more checks
+       actual   {"reward": 0.85, "code_quality": 25.0, "test_quality": 20.0, "scope": 15.0, "style": 25.0, "blocked": 0, "resolved": 1}
+ok   no_manifest: expected all zero and exit 1, got exit 1 {"reward": 0.0, "code_quality": 0.0, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+ok   test.sh from a login shell: expected go not on PATH and reward 0.95, got 'go not on PATH', reward 0.95
+0 failure(s), 172.4s
+     cpus=10 cpu.max=200000 100000 root lines=1832 mutants=20 new test files=2
+ok   perf: expected resolved, test_quality=25, under 180s; got 14.2s {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+0 failure(s), 14.2s
+0 failed step(s), 195.7s total

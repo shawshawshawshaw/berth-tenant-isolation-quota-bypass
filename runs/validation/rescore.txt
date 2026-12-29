@@ -1,0 +1,9 @@
+SAME gpt-5.6-sol-1 {"reward": 0.9318, "code_quality": 25.0, "test_quality": 18.18, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+SAME gpt-5.6-sol-2 {"reward": 0.8909, "code_quality": 23.33, "test_quality": 19.09, "scope": 23.33, "style": 23.33, "blocked": 0, "resolved": 0}
+SAME gpt-5.6-sol-3 {"reward": 0.7773, "code_quality": 20.0, "test_quality": 17.73, "scope": 20.0, "style": 20.0, "blocked": 0, "resolved": 0}
+SAME claude-opus-5-5-1 {"reward": 0.9864, "code_quality": 25.0, "test_quality": 23.64, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+SAME claude-opus-5-5-2 {"reward": 0.9864, "code_quality": 25.0, "test_quality": 23.64, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+SAME claude-opus-5-5-3 {"reward": 0.9818, "code_quality": 25.0, "test_quality": 23.18, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+SAME gemini-3.1-pro-preview-1 {"reward": 0.0545, "code_quality": 1.67, "test_quality": 0.45, "scope": 1.67, "style": 1.67, "blocked": 0, "resolved": 0}
+SAME gemini-3.1-pro-preview-2 {"reward": 0.1682, "code_quality": 1.67, "test_quality": 11.82, "scope": 1.67, "style": 1.67, "blocked": 0, "resolved": 0}
+SAME gemini-3.1-pro-preview-3 {"reward": 0.2136, "code_quality": 3.33, "test_quality": 11.36, "scope": 3.33, "style": 3.33, "blocked": 0, "resolved": 0}

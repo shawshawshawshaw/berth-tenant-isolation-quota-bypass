@@ -1,0 +1,312 @@
+reward: 0.0
+code_quality: 0.0
+test_quality: 0.0
+scope: 0.0
+style: 0.0
+blocked: 1
+resolved: 0
+
+blocking:
+  - the shipped public tests fail: they do not compile
+
+hidden tests:
+  failed  Test01_DedicatedNodesStayClosed
+  failed  Test02_NodesAndNamespacesChangeHands
+  failed  Test03_WhatIsCharged
+  failed  Test04_ChargesFollowThePods
+  failed  Test05_HugeQuantities
+  failed  Test06_NamesAndNumbers
+  failed  Test07_ErrorsDoNotTellAboutOthers
+  failed  Test08_AnswersDoNotTellAboutOthers
+  failed  Test09_NearAndApart
+  failed  Test10_WhoIsServedFirst
+  failed  Test11_EvictionWithinATenant
+  failed  Test12_EvictionAcrossTenants
+  failed  Test13_Workloads
+  failed  Test14_RefusedCallsAndCopies
+  failed  Test15_RandomCallsMatchTheModel
+
+test_quality:
+{
+  "files": [],
+  "mutants_total": 0,
+  "reason": "no new test file under tests/"
+}
+
+scope:
+{
+  "outside_allowlist": [],
+  "api_changes": [
+    "the API probe does not compile:\nlter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)\n./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values\n./pods.go:82:6: undefined: within\n./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:86:56: too many arguments in call to resizeTotals\n\thave (*pod, (Res, bool), unknown type)\n\twant (*pod, Res)\n./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)\n./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)\n./queue.go:37:15: too many errors"
+  ],
+  "changed_lines": 179,
+  "before_scaling": 10.0
+}
+
+style:
+{
+  "vet": "# berth\n./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)\n./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values\n./pods.go:82:6: undefined: within\n./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context\n./pods.go:86:56: too many arguments in call to resizeTotals\n\thave (*pod, (Res, bool), unknown type)\n\twant (*pod, Res)\n./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)\n./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)\n./queue.go:37:15: too many errors",
+  "gofmt": "clean",
+  "new_suppressions": [],
+  "new_banned": {},
+  "before_scaling": 17.0
+}
+
+public tests:
+they do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+
+failures:
+--- Test01_DedicatedNodesStayClosed
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test02_NodesAndNamespacesChangeHands
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test03_WhatIsCharged
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test04_ChargesFollowThePods
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test05_HugeQuantities
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test06_NamesAndNumbers
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test07_ErrorsDoNotTellAboutOthers
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test08_AnswersDoNotTellAboutOthers
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test09_NearAndApart
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test10_WhoIsServedFirst
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test11_EvictionWithinATenant
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test12_EvictionAcrossTenants
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test13_Workloads
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test14_RefusedCallsAndCopies
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors
+--- Test15_RandomCallsMatchTheModel
+the hidden tests do not compile
+# berth
+./filter.go:52:10: c.mayUse undefined (type *Cluster has no field or method mayUse)
+./pods.go:47:28: multiple-value sum(r.Spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:62:12: multiple-value requestOf(spec.Init, spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:63:12: multiple-value sum(spec.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:81:10: assignment mismatch: 1 variable but sum returns 2 values
+./pods.go:82:6: undefined: within
+./pods.go:86:18: multiple-value requestOf(p.spec.Init, r.Containers) (value of type (Res, bool)) in single-value context
+./pods.go:86:56: too many arguments in call to resizeTotals
+	have (*pod, (Res, bool), unknown type)
+	want (*pod, Res)
+./preempt.go:83:16: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: share does not satisfy cmp.Ordered (share missing in ~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~uintptr | ~float32 | ~float64 | ~string)
+./queue.go:37:15: too many errors

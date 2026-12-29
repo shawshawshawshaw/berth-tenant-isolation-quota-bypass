@@ -1,0 +1,368 @@
+diff -ruN -x target -x __pycache__ /tmp/.app_before/namespaces.go /app/namespaces.go
+--- /tmp/.app_before/namespaces.go	2026-12-28 15:21:29.717542006 +0000
++++ /app/namespaces.go	2026-12-28 15:27:48.085068001 +0000
+@@ -8,6 +8,7 @@
+ 	charged Quota
+ 	pods    map[string]*pod
+ 	events  []Event
++	created int64 // pods created in it so far, which gives the next pod its UID
+ }
+ 
+ func (c *Cluster) addNamespace(r AddNamespace) error {
+@@ -44,7 +45,13 @@
+ 	if ns.tenant == to {
+ 		return nil
+ 	}
++	// The charge of the namespace stays, and so does that of the tenants
++	// above both; the others above the new tenant are charged more.
++	if !fitsLimits(to, ns.tenant, ns.charged) {
++		return ErrQuota
++	}
+ 	handOver(ns, to)
++	c.evictStrangers()
+ 	return nil
+ }
+ 
+@@ -56,7 +63,12 @@
+ 	for _, p := range ns.pods {
+ 		release(p)
+ 	}
+-	// The history goes with the namespace.
++	// The history and the workloads go with the namespace.
++	for at := range c.workloads {
++		if at.Namespace == ns.name {
++			delete(c.workloads, at)
++		}
++	}
+ 	delete(c.namespaces, ns.name)
+ 	return nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/nodes.go /app/nodes.go
+--- /tmp/.app_before/nodes.go	2026-12-28 15:21:29.717542006 +0000
++++ /app/nodes.go	2026-12-28 15:27:48.096068001 +0000
+@@ -21,10 +21,27 @@
+ 	return minus(n.capacity, n.used)
+ }
+ 
+-// mayUse says whether pods of t may run on n: on shared nodes and on those of
+-// its tree of tenants.
+-func (c *Cluster) mayUse(n *node, t *tenant) bool {
+-	return n.tenant == "" || t.root() == c.tenants[n.tenant].root()
++// allowedOn says whether pods of t may run on n: on shared nodes and on those
++// dedicated to a tenant that covers t.
++func (c *Cluster) allowedOn(n *node, t *tenant) bool {
++	return n.tenant == "" || c.tenants[n.tenant].covers(t)
++}
++
++// evictStrangers evicts, the oldest first, the pods that run on a node
++// dedicated to a tenant that does not cover theirs.
++func (c *Cluster) evictStrangers() {
++	var strangers []*pod
++	for _, n := range c.nodes {
++		for p := range n.pods {
++			if !c.allowedOn(n, p.ns.tenant) {
++				strangers = append(strangers, p)
++			}
++		}
++	}
++	slices.SortFunc(strangers, byAge)
++	for _, p := range strangers {
++		c.evict(p, Ref{})
++	}
+ }
+ 
+ func (c *Cluster) addNode(r AddNode) error {
+@@ -51,11 +68,20 @@
+ 	if n == nil || r.Tenant != "" && c.tenants[r.Tenant] == nil {
+ 		return ErrNotFound
+ 	}
++	// Whether the pods here count as shared use may change with the tenant.
++	pods := oldestFirstOn(n)
++	for _, p := range pods {
++		vacate(p)
++	}
+ 	n.tenant = r.Tenant
+-	n.labels = r.Labels
+-	n.taints = r.Taints
++	for _, p := range pods {
++		occupy(p, n)
++	}
++	n.labels = maps.Clone(r.Labels)
++	n.taints = slices.Clone(r.Taints)
+ 	n.cordoned = r.Cordoned
+ 	c.static.drop()
++	c.evictStrangers()
+ 	return nil
+ }
+ 
+diff -ruN -x target -x __pycache__ /tmp/.app_before/quota.go /app/quota.go
+--- /tmp/.app_before/quota.go	2026-12-28 15:21:29.717542006 +0000
++++ /app/quota.go	2026-12-28 15:27:31.314145007 +0000
+@@ -1,20 +1,28 @@
+ package berth
+ 
+-// requestOf returns what a pod needs on a node.
+-func requestOf(init, containers []Res) Res {
+-	request := sum(containers)
++import "math"
++
++// requestOf returns what a pod needs on a node, and what it is charged. It
++// is false if that is more than any quantity can be, which no quota and no
++// node allows.
++func requestOf(init, containers []Res) (Res, bool) {
++	request, ok := sum(containers)
+ 	for _, r := range init {
+ 		request = Res{CPU: max(request.CPU, r.CPU), Mem: max(request.Mem, r.Mem)}
+ 	}
+-	return request
++	return request, ok
+ }
+ 
+-func sum(all []Res) Res {
++// sum adds up quantities that are not negative. It is false on overflow.
++func sum(all []Res) (Res, bool) {
+ 	var total Res
+ 	for _, r := range all {
++		if r.CPU > math.MaxInt64-total.CPU || r.Mem > math.MaxInt64-total.Mem {
++			return Res{}, false
++		}
+ 		total = plus(total, r)
+ 	}
+-	return total
++	return total, true
+ }
+ 
+ func plus(a, b Res) Res {
+@@ -30,18 +38,35 @@
+ 	return a.CPU <= b.CPU && a.Mem <= b.Mem
+ }
+ 
+-// within says whether a charge may grow by more.
+-func within(charged, more, bound Quota) bool {
+-	return fits(plus(charged.Res, more.Res), bound.Res) &&
+-		charged.Pods+more.Pods <= bound.Pods
++// beyond says whether more raises charged, and the raised charge is above
++// bound. All three are not negative except more, so nothing overflows.
++func beyond(charged, more, bound int64) bool {
++	return more > 0 && (charged > bound || more > bound-charged)
++}
++
++// raisesBeyond says whether adding more raises charged above bound in CPU,
++// memory or the number of pods. A charge that does not rise is no reason.
++func raisesBeyond(charged, more, bound Quota) bool {
++	return beyond(charged.CPU, more.CPU, bound.CPU) ||
++		beyond(charged.Mem, more.Mem, bound.Mem) ||
++		beyond(charged.Pods, more.Pods, bound.Pods)
++}
++
++// fitsLimits says whether t and the tenants above it, up to the first one that
++// covers stop, may be charged more.
++func fitsLimits(t, stop *tenant, more Quota) bool {
++	for ; t != nil && !t.covers(stop); t = t.parent {
++		if raisesBeyond(t.charged, more, t.limit) {
++			return false
++		}
++	}
++	return true
+ }
+ 
+-// affords says whether the namespace, its tenant and the parent have room for
+-// more.
++// affords says whether the namespace and all tenants that cover it may be
++// charged more.
+ func (ns *namespace) affords(more Quota) bool {
+-	t := ns.tenant
+-	return within(ns.charged, more, ns.quota) && within(t.charged, more, t.limit) &&
+-		(t.parent == nil || within(t.parent.charged, more, t.parent.limit))
++	return !raisesBeyond(ns.charged, more, ns.quota) && fitsLimits(ns.tenant, nil, more)
+ }
+ 
+ func addCharge(q *Quota, r Res, pods int64) {
+@@ -63,13 +88,13 @@
+ }
+ 
+ func charge(p *pod) {
+-	addCharge(&p.ns.charged, p.cost, 1)
+-	p.ns.tenant.count(p.cost, 1, Res{})
++	addCharge(&p.ns.charged, p.request, 1)
++	p.ns.tenant.count(p.request, 1, Res{})
+ }
+ 
+ func uncharge(p *pod) {
+-	addCharge(&p.ns.charged, negated(p.cost), -1)
+-	p.ns.tenant.count(negated(p.cost), -1, Res{})
++	addCharge(&p.ns.charged, negated(p.request), -1)
++	p.ns.tenant.count(negated(p.request), -1, Res{})
+ }
+ 
+ // occupy and vacate keep the totals of a node and of shared use in step with
+@@ -93,14 +118,14 @@
+ 	}
+ }
+ 
+-// resizeTotals changes the request and cost of a pod wherever they are counted.
+-func resizeTotals(p *pod, request, cost Res) {
++// resizeTotals changes the request of a pod wherever it is counted.
++func resizeTotals(p *pod, request Res) {
+ 	n := p.node
+ 	if n != nil {
+ 		vacate(p)
+ 	}
+ 	uncharge(p)
+-	p.request, p.cost = request, cost
++	p.request = request
+ 	charge(p)
+ 	if n != nil {
+ 		occupy(p, n)
+@@ -120,9 +145,9 @@
+ 	to.count(ns.charged.Res, ns.charged.Pods, shared)
+ }
+ 
+-// reparent hangs t, with its charge, below another parent.
++// reparent hangs t, with its charge and shared use, below another parent.
+ func reparent(t, parent *tenant) {
+-	t.parent.count(negated(t.charged.Res), -t.charged.Pods, Res{})
++	t.parent.count(negated(t.charged.Res), -t.charged.Pods, negated(t.shared))
+ 	t.parent = parent
+-	parent.count(t.charged.Res, t.charged.Pods, Res{})
++	parent.count(t.charged.Res, t.charged.Pods, t.shared)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/share.go /app/share.go
+--- /tmp/.app_before/share.go	2026-12-28 15:21:29.717542006 +0000
++++ /app/share.go	2026-12-28 15:27:08.367179010 +0000
+@@ -1,19 +1,41 @@
+ package berth
+ 
+-import "math"
++import (
++	"cmp"
++	"math/bits"
++)
+ 
+-// shareOf returns how much of its guarantee a tenant with this shared use has:
+-// the larger of the two quotients.
+-func shareOf(use, guarantee Res) float64 {
+-	return max(quotient(use.CPU, guarantee.CPU), quotient(use.Mem, guarantee.Mem))
++// share is a quotient of two quantities, kept exact. A zero den with a
++// non-zero num is infinite; all infinite shares are equal.
++type share struct {
++	num, den uint64
+ }
+ 
+-func quotient(use, guarantee int64) float64 {
++func quotient(use, guarantee int64) share {
+ 	switch {
+ 	case use == 0:
+-		return 0
++		return share{0, 1}
+ 	case guarantee == 0:
+-		return math.Inf(1)
++		return share{1, 0}
++	}
++	return share{uint64(use), uint64(guarantee)}
++}
++
++func compareShares(a, b share) int {
++	if a.den == 0 || b.den == 0 {
++		return cmp.Compare(b.den, a.den) // 0 means infinite and sorts last
++	}
++	aHi, aLo := bits.Mul64(a.num, b.den)
++	bHi, bLo := bits.Mul64(b.num, a.den)
++	return cmp.Or(cmp.Compare(aHi, bHi), cmp.Compare(aLo, bLo))
++}
++
++// shareOf returns how much of its guarantee a tenant with this shared use has:
++// the larger of the two quotients.
++func shareOf(use, guarantee Res) share {
++	cpu, mem := quotient(use.CPU, guarantee.CPU), quotient(use.Mem, guarantee.Mem)
++	if compareShares(cpu, mem) < 0 {
++		return mem
+ 	}
+-	return float64(use) / float64(guarantee)
++	return cpu
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tenants.go /app/tenants.go
+--- /tmp/.app_before/tenants.go	2026-12-28 15:21:29.718542006 +0000
++++ /app/tenants.go	2026-12-28 15:27:31.317145007 +0000
+@@ -38,15 +38,18 @@
+ 	if t == nil || parent == nil && r.Parent != "" {
+ 		return ErrNotFound
+ 	}
+-	if parent != nil && parent.coveredBy(t.name) {
++	if t.covers(parent) {
+ 		return ErrConflict
+ 	}
+ 	if t.parent == parent {
+ 		return nil
+ 	}
+-	if parent != nil && !within(parent.charged, t.charged, parent.limit) {
++	// Only the tenants above the new parent that were not above t before are
++	// charged more.
++	if !fitsLimits(parent, t.parent, t.charged) {
+ 		return ErrQuota
+ 	}
+ 	reparent(t, parent)
++	c.evictStrangers()
+ 	return nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tree.go /app/tree.go
+--- /tmp/.app_before/tree.go	2026-12-28 15:21:29.718542006 +0000
++++ /app/tree.go	2026-12-28 15:27:08.363179010 +0000
+@@ -2,20 +2,48 @@
+ 
+ // Tenants form trees. A tenant covers itself and all tenants below it.
+ 
+-// coveredBy says whether the named tenant covers t.
+-func (t *tenant) coveredBy(name string) bool {
+-	for ; t != nil; t = t.parent {
+-		if t.name == name {
++// covers says whether t is x or above it. No tenant covers nil.
++func (t *tenant) covers(x *tenant) bool {
++	for ; x != nil; x = x.parent {
++		if x == t {
+ 			return true
+ 		}
+ 	}
+ 	return false
+ }
+ 
+-// root returns the tenant at the top of the tree of t.
+-func (t *tenant) root() *tenant {
+-	for t.parent != nil {
+-		t = t.parent
++// highestApart returns the highest tenant that covers t but not other, or nil
++// if t covers other.
++func highestApart(t, other *tenant) *tenant {
++	var top *tenant
++	for x := t; x != nil && !x.covers(other); x = x.parent {
++		top = x
++	}
++	return top
++}
++
++// topDown walks from the roots down to the tenant whose own things come next:
++// on each level it takes the first by order among the tenants that cover one
++// in has, and stops at the first that is in has itself. It returns nil if has
++// is empty.
++func topDown(has map[*tenant]bool, order func(a, b *tenant) int) *tenant {
++	covering := map[*tenant]bool{}
++	for t := range has {
++		for x := t; x != nil && !covering[x]; x = x.parent {
++			covering[x] = true
++		}
++	}
++	var above *tenant
++	for {
++		var pick *tenant
++		for t := range covering {
++			if t.parent == above && (pick == nil || order(t, pick) < 0) {
++				pick = t
++			}
++		}
++		if pick == nil || has[pick] {
++			return pick
++		}
++		above = pick
+ 	}
+-	return t
+ }

@@ -1,0 +1,18 @@
+Cause of a failure of gemini-3.1-pro-preview-1: a namespace moves to another tenant while its pod runs on a node dedicated to the old one (CONTRACT 4.3)
+
+Calls:
+{"do":"AddTenant","args":{"Name":"acme","Guarantee":{"CPU":4,"Mem":4},"Limit":{"CPU":16,"Mem":16,"Pods":10}}}
+{"do":"AddTenant","args":{"Name":"globex","Guarantee":{"CPU":4,"Mem":4},"Limit":{"CPU":16,"Mem":16,"Pods":10}}}
+{"do":"AddNamespace","args":{"Name":"shop","Tenant":"acme","Quota":{"CPU":8,"Mem":8,"Pods":8}}}
+{"do":"AddNode","args":{"Name":"n","Tenant":"acme","Capacity":{"CPU":8,"Mem":8}}}
+{"as":"acme","do":"Submit","args":{"Namespace":"shop","Name":"a","Spec":{"Containers":[{"CPU":2,"Mem":2}]}}}
+{"do":"MoveNamespace","args":{"Namespace":"shop","Tenant":"globex"}}
+{"do":"ListPods","args":{}}
+{"do":"ListEvents","args":{"Namespace":"shop"}}
+
+Events of shop/a, reference solution:  created, placed n, evicted n             (Pending)
+Events of shop/a, gemini-3.1-pro-preview-1: created, placed n, evicted n, placed n   (Running on n)
+It evicts, but the key of its filter cache has no tenant, so the old answer puts the pod back.
+
+Shared use after a shared node becomes dedicated, from its report.txt (Test02):
+the tenant of shop: {CPU:2 Mem:2}, want 0 and 0

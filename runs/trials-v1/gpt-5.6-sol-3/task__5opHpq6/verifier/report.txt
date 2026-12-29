@@ -1,0 +1,129 @@
+reward: 0.875
+code_quality: 23.33
+test_quality: 17.5
+scope: 23.33
+style: 23.33
+blocked: 0
+resolved: 0
+
+blocking:
+  - none
+
+hidden tests:
+  passed  Test01_DedicatedNodesStayClosed
+  passed  Test02_NodesAndNamespacesChangeHands
+  passed  Test03_WhatIsCharged
+  passed  Test04_ChargesFollowThePods
+  passed  Test05_HugeQuantities
+  passed  Test06_NamesAndNumbers
+  passed  Test07_ErrorsDoNotTellAboutOthers
+  passed  Test08_AnswersDoNotTellAboutOthers
+  passed  Test09_NearAndApart
+  passed  Test10_WhoIsServedFirst
+  passed  Test11_EvictionWithinATenant
+  passed  Test12_EvictionAcrossTenants
+  passed  Test13_Workloads
+  passed  Test14_RefusedCallsAndCopies
+  failed  Test15_RandomCallsMatchTheModel
+
+mutants:
+  caught affinity_looks_at_everybody
+  MISSED bind_checks_only_the_owner_and_room
+  caught cached_filter_forgets_the_tenant
+  caught events_name_the_pods_of_others
+  MISSED exceeded_quota_blocks_what_does_not_grow
+  caught finished_pods_are_released_twice
+  caught foreign_namespaces_are_denied
+  MISSED guarantees_are_judged_before_anyone_leaves
+  caught init_is_not_checked_against_quotas
+  MISSED joined_cache_key_is_ambiguous
+  caught move_ignores_the_limit_of_the_tenant
+  caught namespace_moves_with_its_places
+  caught node_changes_hands_with_its_pods
+  caught priorities_count_between_tenants
+  MISSED refused_resize_stays_charged
+  MISSED resize_accepts_negative_quantities
+  MISSED resize_ignores_the_limit_of_the_tenant
+  MISSED spared_pods_are_not_judged_again
+  MISSED sums_wrap_around
+  MISSED the_pod_to_be_near_to_may_leave
+  caught toleration_opens_dedicated_nodes
+  caught uids_count_the_pods_of_everybody
+  MISSED workloads_outlive_their_namespace
+  MISSED workloads_stop_only_at_the_namespace_quota
+
+test_quality:
+{
+  "files": [
+    "tests/contract_regression_test.go",
+    "tests/isolation_regression_test.go"
+  ],
+  "mutants_total": 24,
+  "valid_cases": 14,
+  "invalid_cases": 0,
+  "fails_on_original": true,
+  "mutants_killed": {
+    "affinity_looks_at_everybody": true,
+    "bind_checks_only_the_owner_and_room": false,
+    "cached_filter_forgets_the_tenant": true,
+    "events_name_the_pods_of_others": true,
+    "exceeded_quota_blocks_what_does_not_grow": false,
+    "finished_pods_are_released_twice": true,
+    "foreign_namespaces_are_denied": true,
+    "guarantees_are_judged_before_anyone_leaves": false,
+    "init_is_not_checked_against_quotas": true,
+    "joined_cache_key_is_ambiguous": false,
+    "move_ignores_the_limit_of_the_tenant": true,
+    "namespace_moves_with_its_places": true,
+    "node_changes_hands_with_its_pods": true,
+    "priorities_count_between_tenants": true,
+    "refused_resize_stays_charged": false,
+    "resize_accepts_negative_quantities": false,
+    "resize_ignores_the_limit_of_the_tenant": false,
+    "spared_pods_are_not_judged_again": false,
+    "sums_wrap_around": false,
+    "the_pod_to_be_near_to_may_leave": false,
+    "toleration_opens_dedicated_nodes": true,
+    "uids_count_the_pods_of_everybody": true,
+    "workloads_outlive_their_namespace": false,
+    "workloads_stop_only_at_the_namespace_quota": false
+  }
+}
+
+scope:
+{
+  "outside_allowlist": [],
+  "api_changes": [],
+  "changed_lines": 407,
+  "before_scaling": 25.0
+}
+
+style:
+{
+  "vet": "clean",
+  "gofmt": "clean",
+  "new_suppressions": [],
+  "new_banned": {},
+  "before_scaling": 25.0
+}
+
+public tests:
+passed
+
+failures:
+--- Test15_RandomCallsMatchTheModel
+no receipt from the end of the test
+=== RUN   Test15_RandomCallsMatchTheModel
+    fuzz_test.go:819: HIDDEN_SEED=1, run 1 differs; shortest sequence found:
+        c.Do(berth.Caller{}, berth.AddTenant{Name: "u", Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})
+        c.Do(berth.Caller{}, berth.AddNode{Name: "n2", Capacity: berth.Res{CPU: 4, Mem: 4}, Labels: map[string]string{}})
+        c.Do(berth.Caller{}, berth.AddNamespace{Name: "c", Tenant: "u", Quota: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 2}, Pods: 9223372036854775807}})
+        c.Do(berth.Caller{}, berth.Submit{Namespace: "c", Name: "y", Spec: berth.PodSpec{Priority: 1, Containers: []berth.Res{berth.Res{CPU: 1, Mem: 1}}}})
+        c.Do(berth.Caller{}, berth.RemoveNode{Name: "n2"})
+        
+        at the last call:
+        state after the last call, seen by berth.Caller{} through berth.ListEvents{Namespace: "c"}
+        model: []berth.Event{berth.Event{Seq: 1, Pod: "y", Kind: "created"}, berth.Event{Seq: 2, Pod: "y", Kind: "placed", Node: "n2"}, berth.Event{Seq: 3, Pod: "y", Kind: "evicted", Node: "n2"}}, <nil>
+        berth: []berth.Event{berth.Event{Seq: 1, Pod: "y", Kind: "created"}, berth.Event{Seq: 2, Pod: "y", Kind: "placed"}, berth.Event{Seq: 3, Pod: "y", Kind: "evicted"}}, <nil>
+--- FAIL: Test15_RandomCallsMatchTheModel (0.08s)
+FAIL

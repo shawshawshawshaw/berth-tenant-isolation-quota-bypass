@@ -1,0 +1,23 @@
+Traceback (most recent call last):
+  File "<local path>", line 624, in run
+    await self._run()
+  File "<local path>", line 52, in _run
+    await self._run_verifier()
+  File "<local path>", line 109, in _run_verifier
+    self.result.verifier_result = await self._run_shared_verifier(
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<local path>", line 1069, in _run_shared_verifier
+    return await self._verify_with_timeout(verifier, timeout_sec)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<local path>", line 1032, in _verify_with_timeout
+    return await wait_for_real_time(verifier.verify(), timeout=timeout_sec)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<local path>", line 56, in wait_for_real_time
+    result = await aw
+             ^^^^^^^^
+  File "<local path>", line 208, in verify
+    await self._remove_reward_files()
+  File "<local path>", line 187, in _remove_reward_files
+    raise RuntimeError(
+RuntimeError: Failed to remove verifier reward files (exit code 1): service "main" is not running
+

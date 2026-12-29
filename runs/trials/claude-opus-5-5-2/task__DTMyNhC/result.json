@@ -1,0 +1,139 @@
+{
+    "schema_version": 1,
+    "id": "63481e64-0cc6-4118-aff9-c3021fb2b6fd",
+    "task_name": "berth/tenant-isolation-and-quota-bypass",
+    "trial_name": "task__DTMyNhC",
+    "trial_uri": "file://<workdir>/runs/trials/claude-opus-5-5-2/task__DTMyNhC",
+    "task_id": {
+        "path": "task"
+    },
+    "source": null,
+    "task_checksum": "f296545723e80fe919ec52080c531cdde784c07223e08d53b810005d4480e01b",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "task",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "task__DTMyNhC",
+        "trials_dir": "<workdir>/runs/trials/claude-opus-5-5-2",
+        "install_only": false,
+        "atif_versions": null,
+        "atif_allow_major_conversion": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "trial_agent:HostCliAgent",
+            "import_path": null,
+            "model_name": "claude-opus-5-5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "cli": "claude",
+                "reasoning": "high"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "805b7500-ebed-4d1a-861f-432369181547",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "host-cli",
+        "version": "1",
+        "model_info": {
+            "name": "claude-opus-5-5",
+            "provider": "anthropic"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.9864,
+            "code_quality": 25.0,
+            "test_quality": 23.64,
+            "scope": 25.0,
+            "style": 25.0,
+            "blocked": 0,
+            "resolved": 1
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-28T16:18:29.086643Z",
+    "finished_at": "2026-12-28T16:37:14.538372Z",
+    "environment_setup": {
+        "started_at": "2026-12-28T16:18:29.231073Z",
+        "finished_at": "2026-12-28T16:18:36.373640Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-28T16:18:36.374779Z",
+        "finished_at": "2026-12-28T16:18:36.528933Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-28T16:18:36.529426Z",
+        "finished_at": "2026-12-28T16:36:29.825578Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-28T16:36:30.579345Z",
+        "finished_at": "2026-12-28T16:37:12.032546Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

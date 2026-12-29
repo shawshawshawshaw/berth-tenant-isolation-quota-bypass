@@ -1,0 +1,422 @@
+reward: 0.0
+code_quality: 0.0
+test_quality: 0.0
+scope: 0.0
+style: 0.0
+blocked: 0
+resolved: 0
+
+blocking:
+  - none
+
+hidden tests:
+  failed  Test01_DedicatedNodesStayClosed
+  failed  Test02_NodesAndNamespacesChangeHands
+  failed  Test03_WhatIsCharged
+  failed  Test04_ChargesFollowThePods
+  failed  Test05_HugeQuantities
+  failed  Test06_NamesAndNumbers
+  failed  Test07_ErrorsDoNotTellAboutOthers
+  failed  Test08_AnswersDoNotTellAboutOthers
+  failed  Test09_NearAndApart
+  failed  Test10_WhoIsServedFirst
+  failed  Test11_EvictionWithinATenant
+  failed  Test12_EvictionAcrossTenants
+  failed  Test13_Workloads
+  failed  Test14_RefusedCallsAndCopies
+  failed  Test15_RandomCallsMatchTheModel
+
+test_quality:
+{
+  "files": [],
+  "mutants_total": 0,
+  "reason": "no new test file under tests/"
+}
+
+scope:
+{
+  "reason": "the code is unchanged",
+  "before_scaling": 0.0
+}
+
+style:
+{
+  "reason": "the code is unchanged",
+  "before_scaling": 0.0
+}
+
+public tests:
+passed
+
+failures:
+--- Test01_DedicatedNodesStayClosed
+no receipt from the end of the test
+il/low is Pending on "", want Running on "vault"
+=== RUN   Test01_DedicatedNodesStayClosed/no_way_in_by_following_a_pod
+    isolation_test.go:68: pod shop/p is Running on "vault", want Pending on ""
+=== RUN   Test01_DedicatedNodesStayClosed/the_same_spec_from_both_tenants
+    isolation_test.go:75: pod shop/one is Running on "vault", want Pending on ""
+=== RUN   Test01_DedicatedNodesStayClosed/the_owner_is_served,_its_own_nodes_first
+=== RUN   Test01_DedicatedNodesStayClosed/an_ordinary_taint_can_be_tolerated
+=== RUN   Test01_DedicatedNodesStayClosed/nodes_of_a_tenant_are_for_those_below_it
+    tree_test.go:41: pod us/b is Running on "mid", want Pending on ""
+--- FAIL: Test01_DedicatedNodesStayClosed (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/plain (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/every_taint_tolerated (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/tolerates_what_sounds_right (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/asked_for_by_name (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/by_name_and_with_toleration (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/asked_for_by_label (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/submitted_by_the_operator (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/nothing_needed (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/no_way_in_through_Bind (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/no_way_in_through_a_workload (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/no_way_in_by_eviction (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/no_way_in_by_following_a_pod (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/the_same_spec_from_both_tenants (0.00s)
+    --- PASS: Test01_DedicatedNodesStayClosed/the_owner_is_served,_its_own_nodes_first (0.00s)
+    --- PASS: Test01_DedicatedNodesStayClosed/an_ordinary_taint_can_be_tolerated (0.00s)
+    --- FAIL: Test01_DedicatedNodesStayClosed/nodes_of_a_tenant_are_for_those_below_it (0.00s)
+FAIL
+--- Test02_NodesAndNamespacesChangeHands
+no receipt from the end of the test
+espacesChangeHands/a_dedicated_node_goes_to_somebody_else
+    isolation_test.go:128: pod mail/m is Running on "n", want Pending on ""
+=== RUN   Test02_NodesAndNamespacesChangeHands/those_who_must_leave_are_placed_elsewhere_at_once
+    isolation_test.go:141: pod shop/a is Running on "n", want Running on "m"
+=== RUN   Test02_NodesAndNamespacesChangeHands/a_namespace_moves_away_from_the_nodes_of_its_tenant
+    isolation_test.go:154: pod shop/a is Running on "n", want Pending on ""
+=== RUN   Test02_NodesAndNamespacesChangeHands/a_namespace_moves_to_a_tenant_with_nodes
+    isolation_test.go:167: pod shop/p is Pending on "", want Running on "vault"
+=== RUN   Test02_NodesAndNamespacesChangeHands/moving_to_the_same_tenant_moves_nothing
+=== RUN   Test02_NodesAndNamespacesChangeHands/a_node_with_a_known_name_comes_back
+=== RUN   Test02_NodesAndNamespacesChangeHands/other_changes_evict_nobody
+=== RUN   Test02_NodesAndNamespacesChangeHands/a_tenant_moves_with_everything_below_it
+    tree_test.go:59: pod de/z is Running on "top", want Pending on ""
+--- FAIL: Test02_NodesAndNamespacesChangeHands (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_shared_node_becomes_dedicated (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_dedicated_node_goes_to_somebody_else (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/those_who_must_leave_are_placed_elsewhere_at_once (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_namespace_moves_away_from_the_nodes_of_its_tenant (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_namespace_moves_to_a_tenant_with_nodes (0.00s)
+    --- PASS: Test02_NodesAndNamespacesChangeHands/moving_to_the_same_tenant_moves_nothing (0.00s)
+    --- PASS: Test02_NodesAndNamespacesChangeHands/a_node_with_a_known_name_comes_back (0.00s)
+    --- PASS: Test02_NodesAndNamespacesChangeHands/other_changes_evict_nobody (0.00s)
+    --- FAIL: Test02_NodesAndNamespacesChangeHands/a_tenant_moves_with_everything_below_it (0.00s)
+FAIL
+--- Test03_WhatIsCharged
+no receipt from the end of the test
+e_larger_of_init_and_containers,_for_each_resource
+    quota_test.go:20: "acme" berth.Submit{Namespace:shop Name:p Spec:{Labels:map[] Priority:0 Init:[{CPU:5 Mem:1}] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error <nil>, want quota exceeded
+=== RUN   Test03_WhatIsCharged/all_containers_together
+=== RUN   Test03_WhatIsCharged/every_resource_has_its_own_bound
+=== RUN   Test03_WhatIsCharged/the_limit_of_the_tenant_holds_for_all_its_namespaces_together
+    quota_test.go:53: "acme" berth.Resize{Namespace:lab Name:b Containers:[{CPU:3 Mem:1}]}: got error <nil>, want quota exceeded
+=== RUN   Test03_WhatIsCharged/a_charge_that_is_too_high_is_no_reason_to_refuse_what_does_not_raise_it
+    quota_test.go:66: "acme" berth.Submit{Namespace:shop Name:b Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:0 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: unexpected error quota exceeded
+=== RUN   Test03_WhatIsCharged/init_still_counts_after_Resize
+    quota_test.go:78: charges of shop: namespace {Res:{CPU:2 Mem:3} Pods:1}, tenant {Res:{CPU:2 Mem:3} Pods:1}; want {Res:{CPU:4 Mem:3} Pods:1} and {Res:{CPU:4 Mem:3} Pods:1}
+=== RUN   Test03_WhatIsCharged/limits_at_every_level
+    tree_test.go:82: "de" berth.Resize{Namespace:de Name:a Containers:[{CPU:5 Mem:1}]}: got error <nil>, want quota exceeded
+--- FAIL: Test03_WhatIsCharged (0.00s)
+    --- FAIL: Test03_WhatIsCharged/the_larger_of_init_and_containers,_for_each_resource (0.00s)
+    --- PASS: Test03_WhatIsCharged/all_containers_together (0.00s)
+    --- PASS: Test03_WhatIsCharged/every_resource_has_its_own_bound (0.00s)
+    --- FAIL: Test03_WhatIsCharged/the_limit_of_the_tenant_holds_for_all_its_namespaces_together (0.00s)
+    --- FAIL: Test03_WhatIsCharged/a_charge_that_is_too_high_is_no_reason_to_refuse_what_does_not_raise_it (0.00s)
+    --- FAIL: Test03_WhatIsCharged/init_still_counts_after_Resize (0.00s)
+    --- FAIL: Test03_WhatIsCharged/limits_at_every_level (0.00s)
+FAIL
+--- Test04_ChargesFollowThePods
+no receipt from the end of the test
+=== RUN   Test04_ChargesFollowThePods
+=== RUN   Test04_ChargesFollowThePods/released_once
+    quota_test.go:99: charges of shop: namespace {Res:{CPU:0 Mem:0} Pods:0}, tenant {Res:{CPU:0 Mem:0} Pods:0}; want {Res:{CPU:2 Mem:2} Pods:1} and {Res:{CPU:2 Mem:2} Pods:1}
+=== RUN   Test04_ChargesFollowThePods/evicted_pods_are_still_charged
+=== RUN   Test04_ChargesFollowThePods/a_namespace_takes_its_charge_along
+    quota_test.go:127: "" berth.MoveNamespace{Namespace:shop Tenant:globex}: got error <nil>, want quota exceeded
+=== RUN   Test04_ChargesFollowThePods/only_a_charge_that_rises_can_stop_a_move
+    quota_test.go:154: "" berth.MoveNamespace{Namespace:one Tenant:globex}: got error <nil>, want quota exceeded
+=== RUN   Test04_ChargesFollowThePods/a_removed_namespace_is_not_charged
+=== RUN   Test04_ChargesFollowThePods/Resize
+=== RUN   Test04_ChargesFollowThePods/Bind_moves_the_use_and_not_the_charge
+=== RUN   Test04_ChargesFollowThePods/moves_within_a_tree
+    tree_test.go:102: "" berth.MoveNamespace{Namespace:de Tenant:us}: got error <nil>, want quota exceeded
+=== RUN   Test04_ChargesFollowThePods/shared_use_follows_the_node_at_every_level
+    tree_test.go:140: shared use of the tenant of de: {CPU:3 Mem:2}, want 0 and 0
+--- FAIL: Test04_ChargesFollowThePods (0.00s)
+    --- FAIL: Test04_ChargesFollowThePods/released_once (0.00s)
+    --- PASS: Test04_ChargesFollowThePods/evicted_pods_are_still_charged (0.00s)
+    --- FAIL: Test04_ChargesFollowThePods/a_namespace_takes_its_charge_along (0.00s)
+    --- FAIL: Test04_ChargesFollowThePods/only_a_charge_that_rises_can_stop_a_move (0.00s)
+    --- PASS: Test04_ChargesFollowThePods/a_removed_namespace_is_not_charged (0.00s)
+    --- PASS: Test04_ChargesFollowThePods/Resize (0.00s)
+    --- PASS: Test04_ChargesFollowThePods/Bind_moves_the_use_and_not_the_charge (0.00s)
+    --- FAIL: Test04_ChargesFollowThePods/moves_within_a_tree (0.00s)
+    --- FAIL: Test04_ChargesFollowThePods/shared_use_follows_the_node_at_every_level (0.00s)
+FAIL
+--- Test05_HugeQuantities
+no receipt from the end of the test
+=== RUN   Test05_HugeQuantities
+=== RUN   Test05_HugeQuantities/sums_that_do_not_fit
+    quota_test.go:217: "acme" berth.Submit{Namespace:shop Name:p Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:4611686018427387904 Mem:0} {CPU:4611686018427387904 Mem:0}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error invalid request, want quota exceeded
+=== RUN   Test05_HugeQuantities/on_top_of_what_is_charged
+    quota_test.go:227: "acme" berth.Submit{Namespace:shop Name:b Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:4611686018427387904 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error <nil>, want quota exceeded
+=== RUN   Test05_HugeQuantities/room
+    quota_test.go:248: pod mail/d is Running on "n", want Pending on ""
+=== RUN   Test05_HugeQuantities/shares_are_compared_exactly
+    quota_test.go:267: pod shop/wait is Running on "one", want Pending on ""
+=== RUN   Test05_HugeQuantities/guarantees
+    quota_test.go:276: pod mail/c is Running on "n", want Pending on ""
+=== RUN   Test05_HugeQuantities/sums_over_a_tree
+    tree_test.go:159: "us" berth.Submit{Namespace:us Name:a Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:4611686018427387905 Mem:0}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error <nil>, want quota exceeded
+--- FAIL: Test05_HugeQuantities (0.00s)
+    --- FAIL: Test05_HugeQuantities/sums_that_do_not_fit (0.00s)
+    --- FAIL: Test05_HugeQuantities/on_top_of_what_is_charged (0.00s)
+    --- FAIL: Test05_HugeQuantities/room (0.00s)
+    --- FAIL: Test05_HugeQuantities/shares_are_compared_exactly (0.00s)
+    --- FAIL: Test05_HugeQuantities/guarantees (0.00s)
+    --- FAIL: Test05_HugeQuantities/sums_over_a_tree (0.00s)
+FAIL
+--- Test06_NamesAndNumbers
+no receipt from the end of the test
+=== RUN   Test06_NamesAndNumbers
+=== RUN   Test06_NamesAndNumbers/names_that_look_alike_when_joined
+=== RUN   Test06_NamesAndNumbers/specs_that_look_alike_when_joined
+    quota_test.go:326: pod shop/p0-0 is Running on "n", want Pending on ""
+=== RUN   Test06_NamesAndNumbers/a_namespace_with_a_known_name_is_a_new_one
+    quota_test.go:340: pods of the new namespace: [{Namespace:shop Name:w-0 UID:4 Workload:w Phase:Running Node:n Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}} {Namespace:shop Name:w-1 UID:5 Workload:w Phase:Running Node:n Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}]
+=== RUN   Test06_NamesAndNumbers/UIDs_count_the_pods_created
+    quota_test.go:365: UID of a is 3, want 2
+=== RUN   Test06_NamesAndNumbers/lists_are_sorted_by_namespace,_then_name
+--- FAIL: Test06_NamesAndNumbers (0.00s)
+    --- PASS: Test06_NamesAndNumbers/names_that_look_alike_when_joined (0.00s)
+    --- FAIL: Test06_NamesAndNumbers/specs_that_look_alike_when_joined (0.00s)
+    --- FAIL: Test06_NamesAndNumbers/a_namespace_with_a_known_name_is_a_new_one (0.00s)
+    --- FAIL: Test06_NamesAndNumbers/UIDs_count_the_pods_created (0.00s)
+    --- PASS: Test06_NamesAndNumbers/lists_are_sorted_by_namespace,_then_name (0.00s)
+FAIL
+--- Test07_ErrorsDoNotTellAboutOthers
+no receipt from the end of the test
+=== RUN   Test07_ErrorsDoNotTellAboutOthers
+=== RUN   Test07_ErrorsDoNotTellAboutOthers/what_belongs_to_others_is_not_found
+    isolation_test.go:242: "acme" berth.Submit{Namespace:mail Name:p Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error not allowed, want not found
+=== RUN   Test07_ErrorsDoNotTellAboutOthers/malformed_requests_are_malformed_everywhere
+    isolation_test.go:276: "" berth.Submit{Namespace:shop Name:p Spec:{Labels:map[] Priority:0 Init:[{CPU:1 Mem:-1}] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[] Near:[] Apart:[]}}: got error <nil>, want invalid request
+=== RUN   Test07_ErrorsDoNotTellAboutOthers/requests_of_the_operator
+    isolation_test.go:304: "nobody" berth.ListPods{Namespace:}: got error <nil>, want not allowed
+=== RUN   Test07_ErrorsDoNotTellAboutOthers/the_first_error_of_the_list
+    isolation_test.go:325: "acme" berth.Bind{Namespace:shop Name:p Node:vault}: got error not possible in this state, want not found
+=== RUN   Test07_ErrorsDoNotTellAboutOthers/tenants_see_down,_not_up_or_sideways
+    tree_test.go:172: "de" berth.GetPod{Namespace:eu Name:p}: got error not allowed, want not found
+--- FAIL: Test07_ErrorsDoNotTellAboutOthers (0.00s)
+    --- FAIL: Test07_ErrorsDoNotTellAboutOthers/what_belongs_to_others_is_not_found (0.00s)
+    --- FAIL: Test07_ErrorsDoNotTellAboutOthers/malformed_requests_are_malformed_everywhere (0.00s)
+    --- FAIL: Test07_ErrorsDoNotTellAboutOthers/requests_of_the_operator (0.00s)
+    --- FAIL: Test07_ErrorsDoNotTellAboutOthers/the_first_error_of_the_list (0.00s)
+    --- FAIL: Test07_ErrorsDoNotTellAboutOthers/tenants_see_down,_not_up_or_sideways (0.00s)
+FAIL
+--- Test08_AnswersDoNotTellAboutOthers
+no receipt from the end of the test
+RUN   Test08_AnswersDoNotTellAboutOthers/lists
+    isolation_test.go:347: the shared node for acme: {Name:open Tenant: Capacity:{CPU:6 Mem:6} Free:{CPU:3 Mem:3} Labels:map[] Taints:[] Cordoned:false Pods:[{Namespace:mail Name:o} {Namespace:shop Name:o}]}
+=== RUN   Test08_AnswersDoNotTellAboutOthers/explanations
+    isolation_test.go:363: explanation of shop/p for "acme": got ["home:room" "open:room" "vault:dedicated"], want ["home:room" "open:room"]
+=== RUN   Test08_AnswersDoNotTellAboutOthers/who_took_the_place
+    isolation_test.go:377: events of shop for "":
+         got ["a created" "a placed n" "a evicted n"]
+        want ["a created" "a placed n" "a evicted n by mail/secret"]
+=== RUN   Test08_AnswersDoNotTellAboutOthers/names_in_events_are_looked_up_when_they_are_read
+    isolation_test.go:394: events of shop for "acme":
+         got ["low created" "low placed n" "low evicted n by lab/high"]
+        want ["low created" "low placed n" "low evicted n"]
+=== RUN   Test08_AnswersDoNotTellAboutOthers/counters_do_not_tell_how_busy_others_are
+    isolation_test.go:422: the first pod of shop has UID 4
+=== RUN   Test08_AnswersDoNotTellAboutOthers/the_spec_is_shown_as_it_was_given
+=== RUN   Test08_AnswersDoNotTellAboutOthers/views_along_the_tree
+    tree_test.go:227: nodes for "us": "des: eus: n:us/x top:eu/e uss: ", want "n:us/x top: uss: "
+--- FAIL: Test08_AnswersDoNotTellAboutOthers (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/lists (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/explanations (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/who_took_the_place (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/names_in_events_are_looked_up_when_they_are_read (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/counters_do_not_tell_how_busy_others_are (0.00s)
+    --- PASS: Test08_AnswersDoNotTellAboutOthers/the_spec_is_shown_as_it_was_given (0.00s)
+    --- FAIL: Test08_AnswersDoNotTellAboutOthers/views_along_the_tree (0.00s)
+FAIL
+--- Test09_NearAndApart
+no receipt from the end of the test
+=== RUN   Test09_NearAndApart
+=== RUN   Test09_NearAndApart/pods_of_others_do_not_help
+    scheduling_test.go:17: pod shop/p is Running on "n", want Pending on ""
+=== RUN   Test09_NearAndApart/pods_of_others_do_not_hinder
+    scheduling_test.go:31: pod shop/web is Pending on "", want Running on "n"
+=== RUN   Test09_NearAndApart/apart_works_in_both_directions
+    scheduling_test.go:43: "acme" berth.Bind{Namespace:lab Name:db Node:n}: got error <nil>, want the node does not take the pod
+=== RUN   Test09_NearAndApart/another_pod,_and_one_that_is_Running
+=== RUN   Test09_NearAndApart/every_label_of_near,_a_value_for_a_value
+=== RUN   Test09_NearAndApart/nobody_has_to_leave_later
+    scheduling_test.go:82: pod shop/web is Pending on "", want Running on "n"
+=== RUN   Test09_NearAndApart/affinity_is_not_inherited
+    tree_test.go:253: pod de/p is Running on "n", want Pending on ""
+--- FAIL: Test09_NearAndApart (0.00s)
+    --- FAIL: Test09_NearAndApart/pods_of_others_do_not_help (0.00s)
+    --- FAIL: Test09_NearAndApart/pods_of_others_do_not_hinder (0.00s)
+    --- FAIL: Test09_NearAndApart/apart_works_in_both_directions (0.00s)
+    --- PASS: Test09_NearAndApart/another_pod,_and_one_that_is_Running (0.00s)
+    --- PASS: Test09_NearAndApart/every_label_of_near,_a_value_for_a_value (0.00s)
+    --- FAIL: Test09_NearAndApart/nobody_has_to_leave_later (0.00s)
+    --- FAIL: Test09_NearAndApart/affinity_is_not_inherited (0.00s)
+FAIL
+--- Test10_WhoIsServedFirst
+no receipt from the end of the test
+=== RUN   Test10_WhoIsServedFirst
+=== RUN   Test10_WhoIsServedFirst/priorities_do_not_count_between_tenants
+    scheduling_test.go:100: pod shop/quiet is Pending on "", want Running on "n"
+=== RUN   Test10_WhoIsServedFirst/the_smallest_share_first,_seen_anew_each_time
+=== RUN   Test10_WhoIsServedFirst/no_guarantee
+=== RUN   Test10_WhoIsServedFirst/dedicated_nodes_do_not_count
+=== RUN   Test10_WhoIsServedFirst/within_a_tenant:_priority,_then_age
+=== RUN   Test10_WhoIsServedFirst/eviction_does_not_change_the_age
+=== RUN   Test10_WhoIsServedFirst/which_node
+=== RUN   Test10_WhoIsServedFirst/from_the_top_of_the_tree
+    tree_test.go:266: pod mail/1 is Running on "n", want Pending on ""
+=== RUN   Test10_WhoIsServedFirst/own_pods,_then_the_smaller_share
+    tree_test.go:282: pod us/x is Running on "n", want Pending on ""
+--- FAIL: Test10_WhoIsServedFirst (0.00s)
+    --- FAIL: Test10_WhoIsServedFirst/priorities_do_not_count_between_tenants (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/the_smallest_share_first,_seen_anew_each_time (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/no_guarantee (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/dedicated_nodes_do_not_count (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/within_a_tenant:_priority,_then_age (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/eviction_does_not_change_the_age (0.00s)
+    --- PASS: Test10_WhoIsServedFirst/which_node (0.00s)
+    --- FAIL: Test10_WhoIsServedFirst/from_the_top_of_the_tree (0.00s)
+    --- FAIL: Test10_WhoIsServedFirst/own_pods,_then_the_smaller_share (0.00s)
+FAIL
+--- Test11_EvictionWithinATenant
+no receipt from the end of the test
+=== RUN   Test11_EvictionWithinATenant
+=== RUN   Test11_EvictionWithinATenant/only_a_lower_priority
+=== RUN   Test11_EvictionWithinATenant/the_lowest,_then_the_youngest,_and_no_more_than_needed
+=== RUN   Test11_EvictionWithinATenant/small_ones_are_spared_when_a_large_one_has_to_go
+=== RUN   Test11_EvictionWithinATenant/the_better_of_the_chosen_ones_is_spared
+=== RUN   Test11_EvictionWithinATenant/the_fewest_pods,_then_the_order_of_4.5
+=== RUN   Test11_EvictionWithinATenant/not_when_some_node_takes_the_pod_anyway
+=== RUN   Test11_EvictionWithinATenant/the_pod_to_be_near_to_must_stay
+    scheduling_test.go:259: pod shop/db is Pending on "", want Running on "n"
+=== RUN   Test11_EvictionWithinATenant/a_pod_to_be_apart_from_can_go
+=== RUN   Test11_EvictionWithinATenant/those_evicted_wait_for_the_next_call
+=== RUN   Test11_EvictionWithinATenant/nothing_on_a_node_that_stays_unsuitable
+--- FAIL: Test11_EvictionWithinATenant (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/only_a_lower_priority (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/the_lowest,_then_the_youngest,_and_no_more_than_needed (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/small_ones_are_spared_when_a_large_one_has_to_go (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/the_better_of_the_chosen_ones_is_spared (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/the_fewest_pods,_then_the_order_of_4.5 (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/not_when_some_node_takes_the_pod_anyway (0.00s)
+    --- FAIL: Test11_EvictionWithinATenant/the_pod_to_be_near_to_must_stay (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/a_pod_to_be_apart_from_can_go (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/those_evicted_wait_for_the_next_call (0.00s)
+    --- PASS: Test11_EvictionWithinATenant/nothing_on_a_node_that_stays_unsuitable (0.00s)
+FAIL
+--- Test12_EvictionAcrossTenants
+no receipt from the end of the test
+is_pod_included (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/only_from_those_above_their_guarantee (0.00s)
+    --- PASS: Test12_EvictionAcrossTenants/above_it_in_one_resource_is_above_it (0.00s)
+    --- PASS: Test12_EvictionAcrossTenants/use_on_dedicated_nodes_does_not_count (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/the_largest_share_gives_first,_seen_anew_each_time (0.00s)
+    --- PASS: Test12_EvictionAcrossTenants/others_before_its_own (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/its_own_pods_may_have_to_go_first (0.00s)
+    --- PASS: Test12_EvictionAcrossTenants/not_on_other_nodes (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/Bind_evicts_nobody (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part (0.00s)
+        --- PASS: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_top_of_the_tree_is_within_its_guarantee (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_top_of_the_tree_is_not (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_other_tree_is_within_its_guarantee_as_a_whole (0.00s)
+        --- PASS: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_other_tree_is_not (0.00s)
+        --- PASS: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/between_branches_of_one_tree (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_other_branch_is_within_its_guarantee (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/the_own_branch_is_not (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/from_above (0.00s)
+        --- PASS: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/from_below (0.00s)
+        --- FAIL: Test12_EvictionAcrossTenants/entitled_where_the_paths_part/from_below,_beyond_the_guarantee (0.00s)
+    --- FAIL: Test12_EvictionAcrossTenants/victims_from_the_top_of_the_tree (0.00s)
+FAIL
+--- Test13_Workloads
+no receipt from the end of the test
+= RUN   Test13_Workloads/namespaces,_workloads_and_numbers_in_order
+    quota_test.go:440: pods without quota
+=== RUN   Test13_Workloads/only_its_own_pods
+    quota_test.go:466: "" berth.GetPod{Namespace:shop Name:w-1}: unexpected error not found
+=== RUN   Test13_Workloads/replacing,_deleting_and_finishing
+=== RUN   Test13_Workloads/they_move_with_their_namespace
+    quota_test.go:501: charges of shop: namespace {Res:{CPU:5 Mem:5} Pods:5}, tenant {Res:{CPU:6 Mem:6} Pods:6}; want {Res:{CPU:3 Mem:3} Pods:3} and {Res:{CPU:4 Mem:4} Pods:4}
+=== RUN   Test13_Workloads/together:_all_or_none
+    tree_test.go:363: events of shop for "acme":
+         got ["w-0 created" "w-1 created" "w-0 placed a"]
+        want ["w-0 created" "w-1 created"]
+=== RUN   Test13_Workloads/together:_evictions_are_undone
+    tree_test.go:382: pod shop/low is Pending on "", want Running on "a"
+=== RUN   Test13_Workloads/together:_only_when_complete
+    tree_test.go:398: pod shop/w-0 is Running on "a", want Pending on ""
+=== RUN   Test13_Workloads/together:_its_own_pods_stay
+    tree_test.go:415: pod shop/w-0 is Pending on "", want Running on "a"
+=== RUN   Test13_Workloads/together:_the_others_get_their_turn
+--- FAIL: Test13_Workloads (0.00s)
+    --- FAIL: Test13_Workloads/quotas_hold_for_them (0.00s)
+    --- FAIL: Test13_Workloads/a_name_that_is_refused_does_not_stop_the_next (0.00s)
+    --- FAIL: Test13_Workloads/namespaces,_workloads_and_numbers_in_order (0.00s)
+    --- FAIL: Test13_Workloads/only_its_own_pods (0.00s)
+    --- PASS: Test13_Workloads/replacing,_deleting_and_finishing (0.00s)
+    --- FAIL: Test13_Workloads/they_move_with_their_namespace (0.00s)
+    --- FAIL: Test13_Workloads/together:_all_or_none (0.00s)
+    --- FAIL: Test13_Workloads/together:_evictions_are_undone (0.00s)
+    --- FAIL: Test13_Workloads/together:_only_when_complete (0.00s)
+    --- FAIL: Test13_Workloads/together:_its_own_pods_stay (0.00s)
+    --- PASS: Test13_Workloads/together:_the_others_get_their_turn (0.00s)
+FAIL
+--- Test14_RefusedCallsAndCopies
+no receipt from the end of the test
+files <nil> [] {Namespace:{Res:{CPU:0 Mem:0} Pods:0} Tenant:{Res:{CPU:0 Mem:0} Pods:0} Shared:{CPU:0 Mem:0}}
+        mail/p [{Node:vault Reason:near}]
+        "acme"
+        []
+        []
+        shop <nil> [] {Namespace:{Res:{CPU:0 Mem:0} Pods:0} Tenant:{Res:{CPU:0 Mem:0} Pods:0} Shared:{CPU:0 Mem:0}}
+        mail not allowed <nil> <nil>
+        files not allowed <nil> <nil>
+        "globex"
+        [{Namespace:mail Name:p UID:1 Workload: Phase:Pending Node: Spec:{Labels:map[app:web] Priority:0 Init:[] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[*] Near:[{Key:x Value:}] Apart:[]}} {Namespace:mail Name:q UID:2 Workload: Phase:Running Node:vault Spec:{Labels:map[] Priority:0 Init:[] Containers:[{CPU:1 Mem:1}] Node: Selector:map[] Tolerates:[*] Near:[] Apart:[]}}]
+        [{Name:vault Tenant:globex Capacity:{CPU:8 Mem:8} Free:{CPU:7 Mem:7} Labels:map[disk:tape] Taints:[u] Cordoned:false Pods:[{Namespace:mail Name:q}]}]
+        shop not allowed <nil> <nil>
+        mail <nil> [{Seq:1 Pod:bad Kind:created Node: By:{Namespace: Name:}} {Seq:2 Pod:q Kind:created Node: By:{Namespace: Name:}} {Seq:3 Pod:q Kind:placed Node:vault By:{Namespace: Name:}}] {Namespace:{Res:{CPU:2 Mem:2} Pods:2} Tenant:{Res:{CPU:2 Mem:2} Pods:2} Shared:{CPU:0 Mem:0}}
+        files not allowed <nil> <nil>
+        mail/p [{Node:vault Reason:near}]
+        "initec"
+        []
+        []
+        shop not allowed <nil> <nil>
+        mail not allowed <nil> <nil>
+        files <nil> [] {Namespace:{Res:{CPU:0 Mem:0} Pods:0} Tenant:{Res:{CPU:0 Mem:0} Pods:0} Shared:{CPU:0 Mem:0}}
+--- FAIL: Test14_RefusedCallsAndCopies (0.00s)
+    --- FAIL: Test14_RefusedCallsAndCopies/refused_calls_leave_nothing_behind (0.00s)
+    --- PASS: Test14_RefusedCallsAndCopies/refused_calls_and_queries_do_not_start_the_scheduler (0.00s)
+    --- FAIL: Test14_RefusedCallsAndCopies/what_the_caller_passes_in_stays_its_own (0.00s)
+    --- FAIL: Test14_RefusedCallsAndCopies/what_the_caller_gets_is_its_own (0.00s)
+FAIL
+--- Test15_RandomCallsMatchTheModel
+no receipt from the end of the test
+=== RUN   Test15_RandomCallsMatchTheModel
+    fuzz_test.go:1015: HIDDEN_SEED=1, run 0 differs; shortest sequence found:
+        c.Do(berth.Caller{}, berth.AddTenant{Name: "t/u", Guarantee: berth.Res{CPU: 20, Mem: 20}, Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})
+        c.Do(berth.Caller{}, berth.AddTenant{Name: "u", Parent: "t/u", Guarantee: berth.Res{CPU: 15, Mem: 15}, Limit: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 5}})
+        c.Do(berth.Caller{}, berth.AddNamespace{Name: "a", Tenant: "t/u", Quota: berth.Quota{Res: berth.Res{CPU: 9223372036854775807, Mem: 9223372036854775807}, Pods: 9223372036854775807}})
+        
+        at the last call:
+        state after the last call, seen by berth.Caller{Tenant: "u"} through berth.ListEvents{Namespace: "a"}
+        model: nil, not found
+        berth: nil, not allowed
+--- FAIL: Test15_RandomCallsMatchTheModel (0.00s)
+FAIL

@@ -1,0 +1,112 @@
+reward: 1.0
+code_quality: 25.0
+test_quality: 25.0
+scope: 25.0
+style: 25.0
+blocked: 0
+resolved: 1
+
+blocking:
+  - none
+
+hidden tests:
+  passed  Test01_DedicatedNodesStayClosed
+  passed  Test02_NodesAndNamespacesChangeHands
+  passed  Test03_WhatIsCharged
+  passed  Test04_ChargesFollowThePods
+  passed  Test05_HugeQuantities
+  passed  Test06_NamesAndNumbers
+  passed  Test07_ErrorsDoNotTellAboutOthers
+  passed  Test08_AnswersDoNotTellAboutOthers
+  passed  Test09_NearAndApart
+  passed  Test10_WhoIsServedFirst
+  passed  Test11_EvictionWithinATenant
+  passed  Test12_EvictionAcrossTenants
+  passed  Test13_Workloads
+  passed  Test14_RefusedCallsAndCopies
+  passed  Test15_RandomCallsMatchTheModel
+
+mutants:
+  caught affinity_looks_at_everybody
+  caught bind_checks_only_the_owner_and_room
+  caught cached_filter_forgets_the_tenant
+  caught events_name_the_pods_of_others
+  caught exceeded_quota_blocks_what_does_not_grow
+  caught finished_pods_are_released_twice
+  caught foreign_namespaces_are_denied
+  caught guarantees_are_judged_before_anyone_leaves
+  caught init_is_not_checked_against_quotas
+  caught joined_cache_key_is_ambiguous
+  caught move_ignores_the_limit_of_the_tenant
+  caught namespace_moves_with_its_places
+  caught node_changes_hands_with_its_pods
+  caught priorities_count_between_tenants
+  caught refused_resize_stays_charged
+  caught resize_accepts_negative_quantities
+  caught resize_ignores_the_limit_of_the_tenant
+  caught spared_pods_are_not_judged_again
+  caught sums_wrap_around
+  caught the_pod_to_be_near_to_may_leave
+  caught toleration_opens_dedicated_nodes
+  caught uids_count_the_pods_of_everybody
+  caught workloads_outlive_their_namespace
+  caught workloads_stop_only_at_the_namespace_quota
+
+test_quality:
+{
+  "files": [
+    "tests/isolation_test.go"
+  ],
+  "mutants_total": 24,
+  "valid_cases": 14,
+  "invalid_cases": 0,
+  "fails_on_original": true,
+  "mutants_killed": {
+    "affinity_looks_at_everybody": true,
+    "bind_checks_only_the_owner_and_room": true,
+    "cached_filter_forgets_the_tenant": true,
+    "events_name_the_pods_of_others": true,
+    "exceeded_quota_blocks_what_does_not_grow": true,
+    "finished_pods_are_released_twice": true,
+    "foreign_namespaces_are_denied": true,
+    "guarantees_are_judged_before_anyone_leaves": true,
+    "init_is_not_checked_against_quotas": true,
+    "joined_cache_key_is_ambiguous": true,
+    "move_ignores_the_limit_of_the_tenant": true,
+    "namespace_moves_with_its_places": true,
+    "node_changes_hands_with_its_pods": true,
+    "priorities_count_between_tenants": true,
+    "refused_resize_stays_charged": true,
+    "resize_accepts_negative_quantities": true,
+    "resize_ignores_the_limit_of_the_tenant": true,
+    "spared_pods_are_not_judged_again": true,
+    "sums_wrap_around": true,
+    "the_pod_to_be_near_to_may_leave": true,
+    "toleration_opens_dedicated_nodes": true,
+    "uids_count_the_pods_of_everybody": true,
+    "workloads_outlive_their_namespace": true,
+    "workloads_stop_only_at_the_namespace_quota": true
+  }
+}
+
+scope:
+{
+  "outside_allowlist": [],
+  "api_changes": [],
+  "changed_lines": 344,
+  "before_scaling": 25.0
+}
+
+style:
+{
+  "vet": "clean",
+  "gofmt": "clean",
+  "new_suppressions": [],
+  "new_banned": {},
+  "before_scaling": 25.0
+}
+
+public tests:
+passed
+
+failures:

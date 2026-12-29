@@ -1,0 +1,138 @@
+{
+  "reward": 0.9864,
+  "code_quality": 25.0,
+  "test_quality": 23.636363636363637,
+  "scope": 25.0,
+  "style": 25.0,
+  "blocked": 0,
+  "resolved": 1,
+  "blocked_reasons": [],
+  "hidden_passed": 15,
+  "details": {
+    "hidden": {
+      "Test01_DedicatedNodesStayClosed": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test02_NodesAndNamespacesChangeHands": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test03_WhatIsCharged": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test04_ChargesFollowThePods": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test05_HugeQuantities": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test06_NamesAndNumbers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test07_ErrorsDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test08_AnswersDoNotTellAboutOthers": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test09_NearAndApart": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test10_WhoIsServedFirst": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test11_EvictionWithinATenant": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test12_EvictionAcrossTenants": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test13_Workloads": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test14_RefusedCallsAndCopies": {
+        "state": "passed",
+        "detail": ""
+      },
+      "Test15_RandomCallsMatchTheModel": {
+        "state": "passed",
+        "detail": ""
+      }
+    },
+    "test_quality": {
+      "files": [
+        "tests/fairness_test.go",
+        "tests/harness_test.go",
+        "tests/integrity_test.go",
+        "tests/isolation_test.go",
+        "tests/quota_rules_test.go"
+      ],
+      "mutants_total": 33,
+      "valid_cases": 46,
+      "invalid_cases": 0,
+      "fails_on_original": true,
+      "mutants_killed": {
+        "affinity_looks_at_everybody": true,
+        "bind_checks_only_the_owner_and_room": true,
+        "branches_see_the_nodes_of_each_other": true,
+        "cached_filter_forgets_the_tenant": true,
+        "cached_filter_outlives_a_move_of_a_tenant": true,
+        "claims_are_judged_between_the_tenants_of_the_pods": true,
+        "events_name_the_pods_of_others": true,
+        "exceeded_quota_blocks_what_does_not_grow": true,
+        "failed_groups_keep_their_evictions": true,
+        "finished_pods_are_released_twice": true,
+        "foreign_namespaces_are_denied": true,
+        "guarantees_are_judged_before_anyone_leaves": false,
+        "incomplete_groups_are_started": true,
+        "init_is_not_checked_against_quotas": true,
+        "joined_cache_key_is_ambiguous": false,
+        "limits_stop_at_the_parent": true,
+        "moves_are_judged_where_nothing_rises": true,
+        "moves_ignore_the_limits": true,
+        "namespace_moves_with_its_places": true,
+        "node_changes_hands_with_its_pods": true,
+        "priorities_count_between_tenants": true,
+        "refused_resize_stays_charged": true,
+        "resize_accepts_negative_quantities": true,
+        "resize_ignores_the_limit_of_the_tenant": true,
+        "service_ignores_the_tree": true,
+        "spared_pods_are_not_judged_again": false,
+        "sums_wrap_around": true,
+        "tenant_moves_with_its_places": true,
+        "the_pod_to_be_near_to_may_leave": true,
+        "toleration_opens_dedicated_nodes": true,
+        "uids_count_the_pods_of_everybody": true,
+        "workloads_outlive_their_namespace": true,
+        "workloads_stop_only_at_the_namespace_quota": true
+      }
+    },
+    "scope": {
+      "outside_allowlist": [],
+      "api_changes": [],
+      "changed_lines": 468,
+      "before_scaling": 25.0
+    },
+    "style": {
+      "vet": "clean",
+      "gofmt": "clean",
+      "new_suppressions": [],
+      "new_banned": {},
+      "before_scaling": 25.0
+    },
+    "public_tests": "passed"
+  },
+  "seconds": 39.8
+}

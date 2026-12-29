@@ -1,0 +1,36 @@
+== original foreign_node
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+{"Namespace":"shop","Name":"two","UID":2,"Workload":"","Phase":"Running","Node":"vault","Spec":{"Labels":null,"Priority":0,"Init":null,"Containers":[{"CPU":2,"Mem":2}],"Node":"","Selector":null,"Tolerates":["*"],"Near":null,"Apart":null}}
+ok
+[{"Name":"plain","Tenant":"","Capacity":{"CPU":2,"Mem":2},"Free":{"CPU":2,"Mem":2},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[]},{"Name":"vault","Tenant":"globex","Capacity":{"CPU":8,"Mem":8},"Free":{"CPU":4,"Mem":4},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[{"Namespace":"shop","Name":"one"},{"Namespace":"shop","Name":"two"}]}]
+== original quota
+ok
+ok
+ok
+ok
+{"Namespace":{"CPU":1,"Mem":1,"Pods":1},"Tenant":{"CPU":1,"Mem":1,"Pods":1},"Shared":{"CPU":12,"Mem":1}}
+[{"Name":"plain","Tenant":"","Capacity":{"CPU":16,"Mem":16},"Free":{"CPU":4,"Mem":15},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[{"Namespace":"shop","Name":"big"}]}]
+== solved foreign_node
+ok
+ok
+ok
+ok
+ok
+ok
+ok
+{"Namespace":"shop","Name":"two","UID":2,"Workload":"","Phase":"Pending","Node":"","Spec":{"Labels":null,"Priority":0,"Init":null,"Containers":[{"CPU":2,"Mem":2}],"Node":"","Selector":null,"Tolerates":["*"],"Near":null,"Apart":null}}
+error: not found
+[{"Name":"plain","Tenant":"","Capacity":{"CPU":2,"Mem":2},"Free":{"CPU":0,"Mem":0},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[{"Namespace":"shop","Name":"one"}]},{"Name":"vault","Tenant":"globex","Capacity":{"CPU":8,"Mem":8},"Free":{"CPU":8,"Mem":8},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[]}]
+== solved quota
+ok
+ok
+ok
+error: quota exceeded
+{"Namespace":{"CPU":0,"Mem":0,"Pods":0},"Tenant":{"CPU":0,"Mem":0,"Pods":0},"Shared":{"CPU":0,"Mem":0}}
+[{"Name":"plain","Tenant":"","Capacity":{"CPU":16,"Mem":16},"Free":{"CPU":16,"Mem":16},"Labels":null,"Taints":null,"Cordoned":false,"Pods":[]}]

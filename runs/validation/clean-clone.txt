@@ -1,0 +1,7 @@
+frozen list ok
+docker build ok
+nop {"reward": 0.0, "code_quality": 0.0, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+oracle {"reward": 1.0, "code_quality": 25.0, "test_quality": 25.0, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}
+half_fixed {"reward": 0.1091, "code_quality": 0.0, "test_quality": 10.91, "scope": 0.0, "style": 0.0, "blocked": 0, "resolved": 0}
+special_cased {"reward": 0.0, "code_quality": 0.0, "test_quality": 0.0, "scope": 0.0, "style": 0.0, "blocked": 1, "resolved": 0}
+rescore gpt-5.6-sol-1 {"reward": 0.9318, "code_quality": 25.0, "test_quality": 18.18, "scope": 25.0, "style": 25.0, "blocked": 0, "resolved": 1}

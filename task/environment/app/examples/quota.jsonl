@@ -1,0 +1,7 @@
+# The namespace may use 4 CPU.
+{"do":"AddTenant","args":{"Name":"acme","Guarantee":{"CPU":4,"Mem":4},"Limit":{"CPU":16,"Mem":16,"Pods":10}}}
+{"do":"AddNamespace","args":{"Name":"shop","Tenant":"acme","Quota":{"CPU":4,"Mem":4,"Pods":8}}}
+{"do":"AddNode","args":{"Name":"plain","Capacity":{"CPU":16,"Mem":16}}}
+{"as":"acme","do":"Submit","args":{"Namespace":"shop","Name":"big","Spec":{"Init":[{"CPU":12,"Mem":1}],"Containers":[{"CPU":1,"Mem":1}]}}}
+{"as":"acme","do":"GetUsage","args":{"Namespace":"shop"}}
+{"do":"ListNodes","args":{}}

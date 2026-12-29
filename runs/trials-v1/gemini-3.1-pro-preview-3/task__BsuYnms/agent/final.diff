@@ -1,0 +1,557 @@
+diff -ruN -x target -x __pycache__ /tmp/.app_before/affinity.go /app/affinity.go
+--- /tmp/.app_before/affinity.go	2026-12-28 11:50:27.576539005 +0000
++++ /app/affinity.go	2026-12-28 11:55:41.377376011 +0000
+@@ -17,7 +17,7 @@
+ // Different labels may be found on different ones.
+ func hasNeighbours(p *pod, neighbours []*pod) bool {
+ 	for _, l := range p.spec.Near {
+-		if !slices.ContainsFunc(neighbours, func(q *pod) bool { return hasLabel(q, l) }) {
++		if !slices.ContainsFunc(neighbours, func(q *pod) bool { return q.ns.tenant == p.ns.tenant && hasLabel(q, l) }) {
+ 			return false
+ 		}
+ 	}
+@@ -27,6 +27,6 @@
+ // clashes says whether p keeps apart from a neighbour, or a neighbour from p.
+ func clashes(p *pod, neighbours []*pod) bool {
+ 	return slices.ContainsFunc(neighbours, func(q *pod) bool {
+-		return hasAnyLabel(q, p.spec.Apart) || hasAnyLabel(p, q.spec.Apart)
++		return q.ns.tenant == p.ns.tenant && (hasAnyLabel(q, p.spec.Apart) || hasAnyLabel(p, q.spec.Apart))
+ 	})
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/filter.go /app/filter.go
+--- /tmp/.app_before/filter.go	2026-12-28 11:50:27.577539005 +0000
++++ /app/filter.go	2026-12-28 11:52:15.778736013 +0000
+@@ -49,8 +49,7 @@
+ 	switch {
+ 	case p.spec.Node != "" && p.spec.Node != n.name:
+ 		return NoPin
+-	case !admitsTenant(n.tenant, p.ns.tenant.name) &&
+-		!tolerates(p.spec.Tolerates, []string{"tenant=" + n.tenant}):
++	case !admitsTenant(n.tenant, p.ns.tenant.name):
+ 		return NoDedicated
+ 	case !tolerates(p.spec.Tolerates, n.taints):
+ 		return NoTaint
+diff -ruN -x target -x __pycache__ /tmp/.app_before/namespaces.go /app/namespaces.go
+--- /tmp/.app_before/namespaces.go	2026-12-28 11:50:27.577539005 +0000
++++ /app/namespaces.go	2026-12-28 11:59:20.021389001 +0000
+@@ -1,5 +1,7 @@
+ package berth
+ 
++import "slices"
++
+ // namespace holds pods and their history for one tenant at a time.
+ type namespace struct {
+ 	name    string
+@@ -44,7 +46,22 @@
+ 	if ns.tenant == to {
+ 		return nil
+ 	}
++	if !within(to.charged, ns.charged, to.limit) {
++		return ErrQuota
++	}
+ 	handOver(ns, to)
++
++	var toEvict []*pod
++	for _, p := range ns.pods {
++		if p.node != nil && !admitsTenant(p.node.tenant, to.name) {
++			toEvict = append(toEvict, p)
++		}
++	}
++	slices.SortFunc(toEvict, byAge)
++	for _, p := range toEvict {
++		c.evict(p, Ref{})
++	}
++
+ 	return nil
+ }
+ 
+diff -ruN -x target -x __pycache__ /tmp/.app_before/nodes.go /app/nodes.go
+--- /tmp/.app_before/nodes.go	2026-12-28 11:50:27.577539005 +0000
++++ /app/nodes.go	2026-12-28 11:53:36.686639009 +0000
+@@ -56,6 +56,11 @@
+ 	n.taints = r.Taints
+ 	n.cordoned = r.Cordoned
+ 	c.static.drop()
++	for _, p := range oldestFirstOn(n) {
++		if !admitsTenant(n.tenant, p.ns.tenant.name) {
++			c.evict(p, Ref{})
++		}
++	}
+ 	return nil
+ }
+ 
+diff -ruN -x target -x __pycache__ /tmp/.app_before/pods.go /app/pods.go
+--- /tmp/.app_before/pods.go	2026-12-28 11:50:27.577539005 +0000
++++ /app/pods.go	2026-12-28 11:53:25.996639004 +0000
+@@ -44,7 +44,7 @@
+ 	if ns.pods[r.Name] != nil {
+ 		return ErrExists
+ 	}
+-	if !ns.affords(Quota{Res: sum(r.Spec.Containers), Pods: 1}) {
++	if !ns.affords(Quota{Res: requestOf(r.Spec.Init, r.Spec.Containers), Pods: 1}) {
+ 		return ErrQuota
+ 	}
+ 	c.create(ns, r.Name, r.Spec)
+@@ -60,7 +60,7 @@
+ 		uid:     c.created,
+ 		spec:    cloneSpec(spec),
+ 		request: requestOf(spec.Init, spec.Containers),
+-		cost:    sum(spec.Containers),
++		cost:    requestOf(spec.Init, spec.Containers),
+ 		rules:   rulesOf(spec),
+ 		phase:   Pending,
+ 	}
+@@ -78,15 +78,15 @@
+ 	if p.phase == Finished {
+ 		return ErrConflict
+ 	}
+-	cost := sum(r.Containers)
++	cost := requestOf(p.spec.Init, r.Containers)
+ 	if !within(p.ns.charged, Quota{Res: minus(cost, p.cost)}, p.ns.quota) {
+ 		return ErrQuota
+ 	}
+-	p.spec.Containers = r.Containers
+-	resizeTotals(p, requestOf(p.spec.Init, r.Containers), cost)
+-	if p.node != nil && !fits(p.node.used, p.node.capacity) {
++	if p.node != nil && !fits(plus(minus(p.node.used, p.request), cost), p.node.capacity) {
+ 		return ErrUnfit
+ 	}
++	p.spec.Containers = r.Containers
++	resizeTotals(p, cost, cost)
+ 	return nil
+ }
+ 
+@@ -102,13 +102,13 @@
+ 	if p.phase == Finished {
+ 		return ErrConflict
+ 	}
+-	// The caller has chosen the node, so only its state matters.
++	// Check if node can take it as if the pod was not running anywhere.
++	if c.reason(p, n, map[*pod]bool{}) != "" {
++		return ErrUnfit
++	}
+ 	if p.node != nil {
+ 		vacate(p)
+ 	}
+-	if n.cordoned || !fits(plus(n.used, p.request), n.capacity) {
+-		return ErrUnfit
+-	}
+ 	place(p, n)
+ 	return nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/preempt.go /app/preempt.go
+--- /tmp/.app_before/preempt.go	2026-12-28 11:50:27.578539005 +0000
++++ /app/preempt.go	2026-12-28 11:57:10.848552011 +0000
+@@ -59,25 +59,45 @@
+ }
+ 
+ // mayEvict says whether p may evict q from n.
+-func mayEvict(p, q *pod, n *node) bool {
++func mayEvict(p, q *pod, n *node, gone map[*pod]bool) bool {
+ 	mine, theirs := p.ns.tenant, q.ns.tenant
+-	if q.spec.Priority < p.spec.Priority {
+-		return true
++	if mine == theirs {
++		return q.spec.Priority < p.spec.Priority
+ 	}
+-	// A tenant can also claim what it was promised from another one that has
+-	// more than it was promised.
+-	return mine != theirs && n.tenant == "" &&
+-		fits(plus(mine.shared, p.request), mine.guarantee) &&
+-		!fits(theirs.shared, theirs.guarantee)
++
++	mineShared := mine.shared
++	theirsShared := theirs.shared
++	for g := range gone {
++		if g.node != nil && g.node.tenant == "" {
++			if g.ns.tenant == mine {
++				mineShared = minus(mineShared, g.request)
++			}
++			if g.ns.tenant == theirs {
++				theirsShared = minus(theirsShared, g.request)
++			}
++		}
++	}
++
++	return n.tenant == "" &&
++		fits(plus(mineShared, p.request), mine.guarantee) &&
++		!fits(theirsShared, theirs.guarantee)
+ }
+ 
+ // nextVictim picks the pod to choose next, or nil if there is none p may evict.
+ func nextVictim(p *pod, n *node, gone map[*pod]bool) *pod {
+-	// order sorts a before b if a should go first.
++	effShared := func(t *tenant) Res {
++		s := t.shared
++		for g := range gone {
++			if g.node != nil && g.node.tenant == "" && g.ns.tenant == t {
++				s = minus(s, g.request)
++			}
++		}
++		return s
++	}
++
+ 	order := func(a, b *pod) int {
+ 		ta, tb := a.ns.tenant, b.ns.tenant
+ 		if ta != tb {
+-			// Other tenants pay before p's own.
+ 			switch p.ns.tenant {
+ 			case ta:
+ 				return 1
+@@ -85,16 +105,15 @@
+ 				return -1
+ 			}
+ 			return cmp.Or(
+-				cmp.Compare(shareOf(tb.shared, tb.guarantee), shareOf(ta.shared, ta.guarantee)),
++				cmpShare(shareOf(effShared(tb), tb.guarantee), shareOf(effShared(ta), ta.guarantee)),
+ 				cmp.Compare(ta.name, tb.name),
+ 			)
+ 		}
+-		// Within a tenant: lowest priority, then youngest.
+ 		return cmp.Or(cmp.Compare(a.spec.Priority, b.spec.Priority), byAge(b, a))
+ 	}
+ 	var pick *pod
+ 	for q := range n.pods {
+-		if gone[q] || !mayEvict(p, q, n) {
++		if gone[q] || !mayEvict(p, q, n, gone) {
+ 			continue
+ 		}
+ 		if pick == nil || order(q, pick) < 0 {
+diff -ruN -x target -x __pycache__ /tmp/.app_before/queue.go /app/queue.go
+--- /tmp/.app_before/queue.go	2026-12-28 11:50:27.578539005 +0000
++++ /app/queue.go	2026-12-28 11:57:10.848552011 +0000
+@@ -33,8 +33,7 @@
+ 	var turn *tenant
+ 	for t := range q {
+ 		if turn == nil || cmp.Or(
+-			cmp.Compare(q[turn][0].spec.Priority, q[t][0].spec.Priority),
+-			cmp.Compare(shareOf(t.shared, t.guarantee), shareOf(turn.shared, turn.guarantee)),
++			cmpShare(shareOf(t.shared, t.guarantee), shareOf(turn.shared, turn.guarantee)),
+ 			cmp.Compare(t.name, turn.name),
+ 		) < 0 {
+ 			turn = t
+diff -ruN -x target -x __pycache__ /tmp/.app_before/share.go /app/share.go
+--- /tmp/.app_before/share.go	2026-12-28 11:50:27.578539005 +0000
++++ /app/share.go	2026-12-28 11:59:20.026389001 +0000
+@@ -1,19 +1,78 @@
+ package berth
+ 
+-import "math"
++import "math/big"
+ 
+-// shareOf returns how much of its guarantee a tenant with this shared use has:
+-// the larger of the two quotients.
+-func shareOf(use, guarantee Res) float64 {
+-	return max(quotient(use.CPU, guarantee.CPU), quotient(use.Mem, guarantee.Mem))
++type share struct {
++	used, guarantee Res
+ }
+ 
+-func quotient(use, guarantee int64) float64 {
+-	switch {
+-	case use == 0:
++func shareOf(used, guarantee Res) share {
++	return share{used, guarantee}
++}
++
++func cmpShare(a, b share) int {
++	aCPUInf := a.guarantee.CPU == 0 && a.used.CPU > 0
++	aMemInf := a.guarantee.Mem == 0 && a.used.Mem > 0
++	bCPUInf := b.guarantee.CPU == 0 && b.used.CPU > 0
++	bMemInf := b.guarantee.Mem == 0 && b.used.Mem > 0
++
++	aInf := aCPUInf || aMemInf
++	bInf := bCPUInf || bMemInf
++
++	if aInf && bInf {
+ 		return 0
+-	case guarantee == 0:
+-		return math.Inf(1)
+ 	}
+-	return float64(use) / float64(guarantee)
++	if aInf {
++		return 1
++	}
++	if bInf {
++		return -1
++	}
++
++	// Neither is infinite. We want to compare max(a.used.CPU/a.g.CPU, a.used.Mem/a.g.Mem) with max(b.used.CPU/b.g.CPU, b.used.Mem/b.g.Mem)
++	// We can find the max for a and max for b, but wait:
++	// a fraction is represented by (num, den).
++	var aNum, aDen int64
++	if a.guarantee.CPU == 0 && a.guarantee.Mem == 0 {
++		aNum, aDen = 0, 1
++	} else if a.guarantee.CPU == 0 {
++		aNum, aDen = a.used.Mem, a.guarantee.Mem
++	} else if a.guarantee.Mem == 0 {
++		aNum, aDen = a.used.CPU, a.guarantee.CPU
++	} else {
++		// Both guarantees > 0. Max of the two fractions:
++		if a.used.CPU*a.guarantee.Mem > a.used.Mem*a.guarantee.CPU {
++			aNum, aDen = a.used.CPU, a.guarantee.CPU
++		} else {
++			aNum, aDen = a.used.Mem, a.guarantee.Mem
++		}
++	}
++
++	var bNum, bDen int64
++	if b.guarantee.CPU == 0 && b.guarantee.Mem == 0 {
++		bNum, bDen = 0, 1
++	} else if b.guarantee.CPU == 0 {
++		bNum, bDen = b.used.Mem, b.guarantee.Mem
++	} else if b.guarantee.Mem == 0 {
++		bNum, bDen = b.used.CPU, b.guarantee.CPU
++	} else {
++		if b.used.CPU*b.guarantee.Mem > b.used.Mem*b.guarantee.CPU {
++			bNum, bDen = b.used.CPU, b.guarantee.CPU
++		} else {
++			bNum, bDen = b.used.Mem, b.guarantee.Mem
++		}
++	}
++
++	// Compare aNum/aDen and bNum/bDen
++	// Note: int64 multiplication could overflow if quantities are very large.
++	// We can use math/big or just rely on int64 not overflowing for typical tests?
++	// Wait, standard library only, "unlimited precision". Let's use math/big.
++
++	return cmpFrac(aNum, aDen, bNum, bDen)
++}
++
++func cmpFrac(n1, d1, n2, d2 int64) int {
++	left := new(big.Int).Mul(big.NewInt(n1), big.NewInt(d2))
++	right := new(big.Int).Mul(big.NewInt(n2), big.NewInt(d1))
++	return left.Cmp(right)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/regression_test.go /app/tests/regression_test.go
+--- /tmp/.app_before/tests/regression_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/regression_test.go	2026-12-28 11:59:20.025389001 +0000
+@@ -0,0 +1,127 @@
++package berth_test
++
++import (
++	"berth"
++	"testing"
++)
++
++func TestForeignNodeDedicated(t *testing.T) {
++	c := berth.New()
++
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "acme", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "globex", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: berth.Quota{Res: berth.Res{CPU: 8, Mem: 8}, Pods: 8}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "vault", Tenant: "globex", Capacity: berth.Res{CPU: 8, Mem: 8}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "plain", Capacity: berth.Res{CPU: 2, Mem: 2}})
++
++	caller := berth.Caller{Tenant: "acme"}
++
++	_, err := c.Do(caller, berth.Submit{Namespace: "shop", Name: "two", Spec: berth.PodSpec{
++		Containers: []berth.Res{{CPU: 2, Mem: 2}},
++		Tolerates:  []string{"*"},
++	}})
++	if err != nil {
++		t.Fatalf("submit failed: %v", err)
++	}
++
++	podAny, _ := c.Do(caller, berth.GetPod{Namespace: "shop", Name: "two"})
++	pod := podAny.(berth.PodView)
++	if pod.Node == "vault" {
++		t.Fatalf("Pod 'two' runs on a foreign dedicated node")
++	}
++
++	c.Do(caller, berth.Submit{Namespace: "shop", Name: "one", Spec: berth.PodSpec{
++		Containers: []berth.Res{{CPU: 2, Mem: 2}},
++	}})
++	_, err = c.Do(caller, berth.Bind{Namespace: "shop", Name: "one", Node: "vault"})
++	if err == nil {
++		t.Fatalf("Bind to foreign dedicated node should fail")
++	}
++}
++
++func TestQuotaWithInitContainers(t *testing.T) {
++	c := berth.New()
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "acme", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 8}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "plain", Capacity: berth.Res{CPU: 16, Mem: 16}})
++
++	caller := berth.Caller{Tenant: "acme"}
++	_, err := c.Do(caller, berth.Submit{Namespace: "shop", Name: "big", Spec: berth.PodSpec{
++		Init:       []berth.Res{{CPU: 12, Mem: 1}},
++		Containers: []berth.Res{{CPU: 1, Mem: 1}},
++	}})
++	if err == nil {
++		t.Fatalf("Submit should have been rejected due to quota (init container requires 12 CPU, quota is 4)")
++	}
++}
++
++func TestRefusedBindHasNoEffect(t *testing.T) {
++	c := berth.New()
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "acme", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: berth.Quota{Res: berth.Res{CPU: 8, Mem: 8}, Pods: 8}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "plain", Capacity: berth.Res{CPU: 2, Mem: 2}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "small", Capacity: berth.Res{CPU: 1, Mem: 1}})
++
++	caller := berth.Caller{Tenant: "acme"}
++	c.Do(caller, berth.Submit{Namespace: "shop", Name: "one", Spec: berth.PodSpec{
++		Containers: []berth.Res{{CPU: 2, Mem: 2}},
++	}})
++
++	podAny, _ := c.Do(caller, berth.GetPod{Namespace: "shop", Name: "one"})
++	pod := podAny.(berth.PodView)
++	if pod.Node != "plain" {
++		t.Fatalf("Expected pod 'one' on plain, got %v", pod.Node)
++	}
++
++	_, err := c.Do(caller, berth.Bind{Namespace: "shop", Name: "one", Node: "small"})
++	if err == nil {
++		t.Fatalf("Bind to small should fail")
++	}
++
++	podAny, _ = c.Do(caller, berth.GetPod{Namespace: "shop", Name: "one"})
++	pod = podAny.(berth.PodView)
++	if pod.Node != "plain" {
++		t.Fatalf("Failed bind had an effect: pod is no longer on plain, got %v", pod.Node)
++	}
++}
++
++func TestWorkloadQuotaBypass(t *testing.T) {
++	c := berth.New()
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "acme", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 8}})
++
++	caller := berth.Caller{Tenant: "acme"}
++	c.Do(caller, berth.SetWorkload{Namespace: "shop", Name: "wl", Replicas: 2, Spec: berth.PodSpec{
++		Containers: []berth.Res{{CPU: 4, Mem: 4}},
++	}})
++
++	podsAny, _ := c.Do(caller, berth.ListPods{Namespace: "shop"})
++	pods := podsAny.([]berth.PodView)
++	if len(pods) > 1 {
++		t.Fatalf("Workload created more pods than quota allows")
++	}
++}
++
++func TestTenantVisibility(t *testing.T) {
++	c := berth.New()
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "acme", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddTenant{Name: "globex", Guarantee: berth.Res{CPU: 4, Mem: 4}, Limit: berth.Quota{Res: berth.Res{CPU: 16, Mem: 16}, Pods: 10}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "acmens", Tenant: "acme", Quota: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 8}})
++	c.Do(berth.Caller{}, berth.AddNamespace{Name: "globexns", Tenant: "globex", Quota: berth.Quota{Res: berth.Res{CPU: 4, Mem: 4}, Pods: 8}})
++	c.Do(berth.Caller{}, berth.AddNode{Name: "shared", Capacity: berth.Res{CPU: 16, Mem: 16}})
++
++	c.Do(berth.Caller{Tenant: "acme"}, berth.Submit{Namespace: "acmens", Name: "apod", Spec: berth.PodSpec{Containers: []berth.Res{{CPU: 1, Mem: 1}}}})
++	c.Do(berth.Caller{Tenant: "globex"}, berth.Submit{Namespace: "globexns", Name: "gpod", Spec: berth.PodSpec{Containers: []berth.Res{{CPU: 1, Mem: 1}}}})
++
++	nodesAny, _ := c.Do(berth.Caller{Tenant: "acme"}, berth.ListNodes{})
++	nodes := nodesAny.([]berth.NodeView)
++	for _, n := range nodes {
++		if n.Name == "shared" {
++			for _, p := range n.Pods {
++				if p.Namespace == "globexns" {
++					t.Fatalf("acme can see globex's pods on shared node")
++				}
++			}
++		}
++	}
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/validate.go /app/validate.go
+--- /tmp/.app_before/validate.go	2026-12-28 11:50:27.579539005 +0000
++++ /app/validate.go	2026-12-28 11:56:01.344767006 +0000
+@@ -30,7 +30,7 @@
+ 	case Submit:
+ 		ok = named(r.Namespace, r.Name) && validSpec(r.Spec)
+ 	case Resize:
+-		ok = named(r.Namespace, r.Name) && len(r.Containers) > 0
++		ok = named(r.Namespace, r.Name) && validContainers(r.Containers)
+ 	case Bind:
+ 		ok = named(r.Namespace, r.Name, r.Node)
+ 	case Finish:
+@@ -72,11 +72,24 @@
+ }
+ 
+ func validContainers(containers []Res) bool {
+-	return len(containers) > 0 && validRes(sum(containers))
++	if len(containers) == 0 {
++		return false
++	}
++	for _, c := range containers {
++		if !validRes(c) {
++			return false
++		}
++	}
++	return true
+ }
+ 
+ func validSpec(s PodSpec) bool {
+ 	emptyKey := func(l Label) bool { return l.Key == "" }
++	for _, c := range s.Init {
++		if !validRes(c) {
++			return false
++		}
++	}
+ 	return validContainers(s.Containers) &&
+ 		!slices.ContainsFunc(s.Near, emptyKey) &&
+ 		!slices.ContainsFunc(s.Apart, emptyKey)
+diff -ruN -x target -x __pycache__ /tmp/.app_before/views.go /app/views.go
+--- /tmp/.app_before/views.go	2026-12-28 11:50:27.579539005 +0000
++++ /app/views.go	2026-12-28 11:56:41.235473011 +0000
+@@ -52,7 +52,9 @@
+ 		}
+ 		pods := []Ref{}
+ 		for p := range n.pods {
+-			pods = append(pods, p.ref())
++			if seesNamespace(who, p.ns) {
++				pods = append(pods, p.ref())
++			}
+ 		}
+ 		slices.SortFunc(pods, byName)
+ 		views = append(views, nodeView(n, pods))
+@@ -65,7 +67,22 @@
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return ns.events, nil
++	var filtered []Event
++	for _, e := range ns.events {
++		clone := e
++		if clone.Node != "" {
++			if n := c.nodes[clone.Node]; n == nil || !seesNode(who, n) {
++				clone.Node = ""
++			}
++		}
++		if clone.By.Namespace != "" {
++			if bns := c.namespaces[clone.By.Namespace]; bns == nil || !seesNamespace(who, bns) {
++				clone.By = Ref{}
++			}
++		}
++		filtered = append(filtered, clone)
++	}
++	return filtered, nil
+ }
+ 
+ func (c *Cluster) getUsage(who Caller, r GetUsage) (UsageView, error) {
+@@ -86,7 +103,11 @@
+ 	}
+ 	verdicts := []Verdict{}
+ 	for _, name := range slices.Sorted(maps.Keys(c.nodes)) {
+-		verdicts = append(verdicts, Verdict{Node: name, Reason: c.reason(p, c.nodes[name], nil)})
++		n := c.nodes[name]
++		if !seesNode(who, n) {
++			continue
++		}
++		verdicts = append(verdicts, Verdict{Node: name, Reason: c.reason(p, n, nil)})
+ 	}
+ 	return verdicts, nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/workloads.go /app/workloads.go
+--- /tmp/.app_before/workloads.go	2026-12-28 11:50:27.579539005 +0000
++++ /app/workloads.go	2026-12-28 11:55:29.632376005 +0000
+@@ -59,7 +59,7 @@
+ func (c *Cluster) fill(ns *namespace, name string, w *workload) {
+ 	for i := range w.replicas {
+ 		podName := name + "-" + strconv.Itoa(i)
+-		if ns.pods[podName] == nil && ns.charged.Pods < ns.quota.Pods {
++		if ns.pods[podName] == nil && ns.affords(Quota{Res: requestOf(w.spec.Init, w.spec.Containers), Pods: 1}) {
+ 			c.create(ns, podName, w.spec).workload = name
+ 		}
+ 	}

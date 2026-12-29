@@ -1,0 +1,2197 @@
+diff -ruN -x target -x __pycache__ /tmp/.app_before/cache.go /app/cache.go
+--- /tmp/.app_before/cache.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/cache.go	2026-12-28 16:26:38.390836010 +0000
+@@ -1,18 +1,18 @@
+ package berth
+ 
+ import (
++	"fmt"
+ 	"maps"
+ 	"slices"
+-	"strings"
+ )
+ 
+ // Pods of one workload, and many others, look alike to the static part of the
+ // filter, so its results are kept from call to call.
+ 
+-// staticKey stands for a kind of pod and a node. The cache is dropped whenever a
+-// node changes.
++// staticKey stands for a kind of pod of a tenant and a node. The cache is dropped
++// whenever a node changes or a tenant moves.
+ type staticKey struct {
+-	pin, rules, node string
++	pin, rules, tenant, node string
+ }
+ 
+ type staticCache map[staticKey]string
+@@ -22,7 +22,7 @@
+ }
+ 
+ func (c *Cluster) staticReason(p *pod, n *node) string {
+-	key := staticKey{pin: p.spec.Node, rules: p.rules, node: n.name}
++	key := staticKey{pin: p.spec.Node, rules: p.rules, tenant: p.ns.tenant.name, node: n.name}
+ 	reason, ok := c.static[key]
+ 	if !ok {
+ 		reason = c.staticFilter(p, n)
+@@ -31,12 +31,12 @@
+ 	return reason
+ }
+ 
+-// rulesOf encodes tolerations and selector.
++// rulesOf encodes tolerations and selector, so that different ones never get
++// the same code.
+ func rulesOf(s PodSpec) string {
+-	var b strings.Builder
+-	b.WriteString(strings.Join(s.Tolerates, ","))
++	var selector []string
+ 	for _, key := range slices.Sorted(maps.Keys(s.Selector)) {
+-		b.WriteString("|" + key + "=" + s.Selector[key])
++		selector = append(selector, key, s.Selector[key])
+ 	}
+-	return b.String()
++	return fmt.Sprintf("%q %q", s.Tolerates, selector)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/clone.go /app/clone.go
+--- /tmp/.app_before/clone.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/clone.go	2026-12-28 16:26:38.391836010 +0000
+@@ -9,8 +9,12 @@
+ 
+ func cloneSpec(s PodSpec) PodSpec {
+ 	s.Labels = maps.Clone(s.Labels)
++	s.Init = slices.Clone(s.Init)
+ 	s.Containers = slices.Clone(s.Containers)
+ 	s.Selector = maps.Clone(s.Selector)
++	s.Tolerates = slices.Clone(s.Tolerates)
++	s.Near = slices.Clone(s.Near)
++	s.Apart = slices.Clone(s.Apart)
+ 	return s
+ }
+ 
+@@ -36,8 +40,8 @@
+ 		Tenant:   n.tenant,
+ 		Capacity: n.capacity,
+ 		Free:     n.free(),
+-		Labels:   n.labels,
+-		Taints:   n.taints,
++		Labels:   maps.Clone(n.labels),
++		Taints:   slices.Clone(n.taints),
+ 		Cordoned: n.cordoned,
+ 		Pods:     pods,
+ 	}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/cluster.go /app/cluster.go
+--- /tmp/.app_before/cluster.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/cluster.go	2026-12-28 16:25:34.189374008 +0000
+@@ -103,12 +103,13 @@
+ 	}
+ }
+ 
+-// authorize rejects tenants that ask for what is reserved for the operator.
++// authorize rejects tenants that do not exist and those that ask for what is
++// reserved for the operator.
+ func (c *Cluster) authorize(who Caller, req Request) error {
+ 	if who.Tenant == "" {
+ 		return nil
+ 	}
+-	if operatorOnly(req) {
++	if c.tenants[who.Tenant] == nil || operatorOnly(req) {
+ 		return ErrDenied
+ 	}
+ 	return nil
+@@ -123,15 +124,13 @@
+ 	return false
+ }
+ 
+-// namespaceFor and podFor look a thing up for a caller.
++// namespaceFor and podFor look a thing up for a caller. What the caller does
++// not see does not exist for it.
+ func (c *Cluster) namespaceFor(who Caller, name string) (*namespace, error) {
+ 	ns := c.namespaces[name]
+-	if ns == nil {
++	if ns == nil || !seesTenant(who, ns.tenant) {
+ 		return nil, ErrNotFound
+ 	}
+-	if !seesTenant(who, ns.tenant) {
+-		return nil, ErrDenied
+-	}
+ 	return ns, nil
+ }
+ 
+diff -ruN -x target -x __pycache__ /tmp/.app_before/filter.go /app/filter.go
+--- /tmp/.app_before/filter.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/filter.go	2026-12-28 16:26:38.390836010 +0000
+@@ -3,30 +3,28 @@
+ import "slices"
+ 
+ // reason returns the first reason of CONTRACT 4.1 for which n does not take p,
+-// or "" if it takes it once the pods in gone have left.
++// or "" if it takes it once the pods in gone have left. p is judged as if it was
++// not Running anywhere. Near and apart look only at pods of p's tenant.
+ func (c *Cluster) reason(p *pod, n *node, gone map[*pod]bool) string {
+ 	if r := c.barred(p, n); r != "" {
+ 		return r
+ 	}
+ 	used := n.used
+-	var present, staying []*pod
++	var neighbours []*pod
+ 	for q := range n.pods {
+-		if q == p {
+-			continue
+-		}
+-		present = append(present, q)
+-		if gone[q] {
++		switch {
++		case q == p || gone[q]:
+ 			used = minus(used, q.request)
+-		} else {
+-			staying = append(staying, q)
++		case q.ns.tenant == p.ns.tenant:
++			neighbours = append(neighbours, q)
+ 		}
+ 	}
+ 	switch {
+-	case !hasNeighbours(p, present):
++	case !hasNeighbours(p, neighbours):
+ 		return NoNear
+-	case clashes(p, staying):
++	case clashes(p, neighbours):
+ 		return NoApart
+-	case !fits(plus(used, p.request), n.capacity):
++	case !fitsWith(used, p.request, n.capacity):
+ 		return NoRoom
+ 	}
+ 	return ""
+@@ -43,14 +41,13 @@
+ 	return static
+ }
+ 
+-// staticFilter is the part of the filter that does not depend on other pods. A
+-// dedicated node works as if it had a taint with the name of its tenant.
++// staticFilter is the part of the filter that does not depend on other pods. No
++// toleration opens a node dedicated to another tenant.
+ func (c *Cluster) staticFilter(p *pod, n *node) string {
+ 	switch {
+ 	case p.spec.Node != "" && p.spec.Node != n.name:
+ 		return NoPin
+-	case !c.mayUse(n, p.ns.tenant) &&
+-		!tolerates(p.spec.Tolerates, []string{"tenant=" + n.tenant}):
++	case !mayUse(n, p.ns.tenant):
+ 		return NoDedicated
+ 	case !tolerates(p.spec.Tolerates, n.taints):
+ 		return NoTaint
+diff -ruN -x target -x __pycache__ /tmp/.app_before/namespaces.go /app/namespaces.go
+--- /tmp/.app_before/namespaces.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/namespaces.go	2026-12-28 16:25:34.192374008 +0000
+@@ -8,6 +8,7 @@
+ 	charged Quota
+ 	pods    map[string]*pod
+ 	events  []Event
++	created int64 // pods created in it so far, which gives the next its UID
+ }
+ 
+ func (c *Cluster) addNamespace(r AddNamespace) error {
+@@ -44,7 +45,12 @@
+ 	if ns.tenant == to {
+ 		return nil
+ 	}
++	// Tenants above both keep their charge.
++	if !to.affords(ns.charged, ns.tenant) {
++		return ErrQuota
++	}
+ 	handOver(ns, to)
++	c.evictStrays()
+ 	return nil
+ }
+ 
+@@ -56,7 +62,12 @@
+ 	for _, p := range ns.pods {
+ 		release(p)
+ 	}
+-	// The history goes with the namespace.
++	// The history and the workloads go with the namespace.
+ 	delete(c.namespaces, ns.name)
++	for at := range c.workloads {
++		if at.Namespace == ns.name {
++			delete(c.workloads, at)
++		}
++	}
+ 	return nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/nodes.go /app/nodes.go
+--- /tmp/.app_before/nodes.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/nodes.go	2026-12-28 16:34:59.084394005 +0000
+@@ -21,10 +21,27 @@
+ 	return minus(n.capacity, n.used)
+ }
+ 
+-// mayUse says whether pods of t may run on n: on shared nodes and on those of
+-// its tree of tenants.
+-func (c *Cluster) mayUse(n *node, t *tenant) bool {
+-	return n.tenant == "" || t.root() == c.tenants[n.tenant].root()
++// mayUse says whether pods of t may run on n: on shared nodes and on those
++// dedicated to a tenant that covers t.
++func mayUse(n *node, t *tenant) bool {
++	return n.tenant == "" || t.coveredBy(n.tenant)
++}
++
++// evictStrays evicts, the oldest first, the pods that run on a node they may no
++// longer use, after a node, a namespace or a tenant has changed hands.
++func (c *Cluster) evictStrays() {
++	var strays []*pod
++	for _, n := range c.nodes {
++		for p := range n.pods {
++			if !mayUse(n, p.ns.tenant) {
++				strays = append(strays, p)
++			}
++		}
++	}
++	slices.SortFunc(strays, byAge)
++	for _, p := range strays {
++		c.evict(p, Ref{})
++	}
+ }
+ 
+ func (c *Cluster) addNode(r AddNode) error {
+@@ -51,11 +68,21 @@
+ 	if n == nil || r.Tenant != "" && c.tenants[r.Tenant] == nil {
+ 		return ErrNotFound
+ 	}
++	// Whether the pods there count as shared use may change with the tenant.
++	pods := oldestFirstOn(n)
++	for _, p := range pods {
++		vacate(p)
++	}
+ 	n.tenant = r.Tenant
+-	n.labels = r.Labels
+-	n.taints = r.Taints
++	for _, p := range pods {
++		occupy(p, n)
++	}
++	n.labels = maps.Clone(r.Labels)
++	n.taints = slices.Clone(r.Taints)
+ 	n.cordoned = r.Cordoned
+ 	c.static.drop()
++	// Labels, taints and cordoning matter only when a pod is placed.
++	c.evictStrays()
+ 	return nil
+ }
+ 
+diff -ruN -x target -x __pycache__ /tmp/.app_before/pods.go /app/pods.go
+--- /tmp/.app_before/pods.go	2026-12-28 16:18:36.464710009 +0000
++++ /app/pods.go	2026-12-28 16:25:19.633374001 +0000
+@@ -10,11 +10,11 @@
+ type pod struct {
+ 	ns       *namespace
+ 	name     string
+-	uid      int64 // counts the pods of the cluster; lower is older
++	uid      int64 // counts the pods of its namespace
++	age      int64 // counts the pods of the cluster; lower is older
+ 	workload string
+ 	spec     PodSpec
+-	request  Res    // the room it needs on a node
+-	cost     Res    // what it is charged for; init is over when the work begins
++	request  Res    // the room it needs on a node, and what it is charged for
+ 	rules    string // cache key for the parts of spec that never change
+ 	phase    Phase
+ 	node     *node // set exactly while Running
+@@ -29,7 +29,7 @@
+ }
+ 
+ func byAge(a, b *pod) int {
+-	return cmp.Compare(a.uid, b.uid)
++	return cmp.Compare(a.age, b.age)
+ }
+ 
+ func oldestFirstOn(n *node) []*pod {
+@@ -44,23 +44,25 @@
+ 	if ns.pods[r.Name] != nil {
+ 		return ErrExists
+ 	}
+-	if !ns.affords(Quota{Res: sum(r.Spec.Containers), Pods: 1}) {
++	request, ok := requestOf(r.Spec.Init, r.Spec.Containers)
++	if !ok || !ns.affords(Quota{Res: request, Pods: 1}) {
+ 		return ErrQuota
+ 	}
+-	c.create(ns, r.Name, r.Spec)
++	c.create(ns, r.Name, r.Spec, request)
+ 	return nil
+ }
+ 
+-// create adds a Pending pod.
+-func (c *Cluster) create(ns *namespace, name string, spec PodSpec) *pod {
++// create adds a Pending pod that the quotas allow.
++func (c *Cluster) create(ns *namespace, name string, spec PodSpec, request Res) *pod {
+ 	c.created++
++	ns.created++
+ 	p := &pod{
+ 		ns:      ns,
+ 		name:    name,
+-		uid:     c.created,
++		uid:     ns.created,
++		age:     c.created,
+ 		spec:    cloneSpec(spec),
+-		request: requestOf(spec.Init, spec.Containers),
+-		cost:    sum(spec.Containers),
++		request: request,
+ 		rules:   rulesOf(spec),
+ 		phase:   Pending,
+ 	}
+@@ -78,15 +80,15 @@
+ 	if p.phase == Finished {
+ 		return ErrConflict
+ 	}
+-	cost := sum(r.Containers)
+-	if !within(p.ns.charged, Quota{Res: minus(cost, p.cost)}, p.ns.quota) {
++	request, ok := requestOf(p.spec.Init, r.Containers)
++	if !ok || !p.ns.affords(Quota{Res: minus(request, p.request)}) {
+ 		return ErrQuota
+ 	}
+-	p.spec.Containers = r.Containers
+-	resizeTotals(p, requestOf(p.spec.Init, r.Containers), cost)
+-	if p.node != nil && !fits(p.node.used, p.node.capacity) {
++	if n := p.node; n != nil && !fitsWith(minus(n.used, p.request), request, n.capacity) {
+ 		return ErrUnfit
+ 	}
++	p.spec.Containers = slices.Clone(r.Containers)
++	resizeTotals(p, request)
+ 	return nil
+ }
+ 
+@@ -96,17 +98,14 @@
+ 		return err
+ 	}
+ 	n := c.nodes[r.Node]
+-	if n == nil {
++	if n == nil || !c.seesNode(who, n) {
+ 		return ErrNotFound
+ 	}
+ 	if p.phase == Finished {
+ 		return ErrConflict
+ 	}
+-	// The caller has chosen the node, so only its state matters.
+-	if p.node != nil {
+-		vacate(p)
+-	}
+-	if n.cordoned || !fits(plus(n.used, p.request), n.capacity) {
++	// reason judges p as if it was not Running anywhere.
++	if c.reason(p, n, nil) != "" {
+ 		return ErrUnfit
+ 	}
+ 	place(p, n)
+@@ -143,12 +142,15 @@
+ 	record(p, Deleted, "", Ref{})
+ }
+ 
+-// release gives back everything a pod holds: its room and its charge.
++// release gives back everything a pod holds: its room and its charge. A
++// finished pod holds neither.
+ func release(p *pod) {
+ 	if p.node != nil {
+ 		vacate(p)
+ 	}
+-	uncharge(p)
++	if p.phase != Finished {
++		uncharge(p)
++	}
+ }
+ 
+ // place puts a pod on a node that takes it, moving it if it is Running.
+@@ -162,12 +164,9 @@
+ }
+ 
+ // evict sends a Running pod back to Pending. by is the pod that needed the room,
+-// if that is why.
++// if that is why. Who may see it is decided when the events are read.
+ func (c *Cluster) evict(p *pod, by Ref) {
+ 	from := p.node.name
+-	if owner := c.namespaces[by.Namespace]; owner != nil && owner.tenant != p.ns.tenant {
+-		by = Ref{} // not the business of this tenant
+-	}
+ 	vacate(p)
+ 	p.phase = Pending
+ 	record(p, Evicted, from, by)
+diff -ruN -x target -x __pycache__ /tmp/.app_before/preempt.go /app/preempt.go
+--- /tmp/.app_before/preempt.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/preempt.go	2026-12-28 16:26:10.966207011 +0000
+@@ -12,8 +12,8 @@
+ 	var best *node
+ 	var victims []*pod
+ 	for _, n := range c.nodes {
+-		chosen := c.victimsOn(p, n)
+-		if chosen == nil {
++		chosen, ok := c.victimsOn(p, n)
++		if !ok {
+ 			continue
+ 		}
+ 		// Nothing has been evicted yet, so preferred sees the room as it is.
+@@ -26,73 +26,106 @@
+ }
+ 
+ // victimsOn chooses the pods to evict from n so that it takes p, in the order in
+-// which they are to go. It returns nil if the node is out of the question.
+-func (c *Cluster) victimsOn(p *pod, n *node) []*pod {
++// which they are to go. It returns false if the node is out of the question.
++func (c *Cluster) victimsOn(p *pod, n *node) ([]*pod, bool) {
+ 	if c.barred(p, n) != "" {
+-		return nil
++		return nil, false
+ 	}
+ 	var chosen []*pod
+ 	gone := map[*pod]bool{}
+ 	for c.reason(p, n, gone) != "" {
+-		q := nextVictim(p, n, gone)
++		q := c.nextVictim(p, n, gone)
+ 		if q == nil {
+-			return nil
++			return nil, false
+ 		}
+ 		gone[q] = true
+ 		chosen = append(chosen, q)
+ 	}
+ 	// Later choices may have made earlier ones needless.
+ 	for i := len(chosen) - 1; i >= 0; i-- {
+-		delete(gone, chosen[i])
+-		if c.reason(p, n, gone) == "" {
+-			chosen = slices.Delete(chosen, i, i+1)
+-		} else {
+-			gone[chosen[i]] = true
++		if rest := slices.Delete(slices.Clone(chosen), i, i+1); c.allowed(p, n, rest) {
++			chosen = rest
+ 		}
+ 	}
+-	return chosen
++	return chosen, true
+ }
+ 
+-// mayEvict says whether p may evict q from n.
+-func mayEvict(p, q *pod, n *node) bool {
++// allowed says whether p may evict the pods in order, each given those before
++// it, and n takes p once they have gone.
++func (c *Cluster) allowed(p *pod, n *node, order []*pod) bool {
++	gone := map[*pod]bool{}
++	for _, q := range order {
++		if !c.mayEvict(p, q, n, gone) {
++			return false
++		}
++		gone[q] = true
++	}
++	return c.reason(p, n, gone) == ""
++}
++
++// mayEvict says whether p may evict q from n once the pods in gone have left.
++func (c *Cluster) mayEvict(p, q *pod, n *node, gone map[*pod]bool) bool {
+ 	mine, theirs := p.ns.tenant, q.ns.tenant
+-	if q.spec.Priority < p.spec.Priority {
+-		return true
++	if w := c.workloadOf(p); w != nil && w.together && q.ns == p.ns && q.workload == p.workload {
++		return false
++	}
++	if mine == theirs {
++		return q.spec.Priority < p.spec.Priority
+ 	}
+-	// A tenant can also claim what it was promised from another one that has
+-	// more than it was promised.
+-	return mine != theirs && n.tenant == "" &&
+-		fits(plus(mine.shared, p.request), mine.guarantee) &&
+-		!fits(theirs.shared, theirs.guarantee)
++	// A tenant can also claim what it was promised on a shared node from another
++	// one that has more than it was promised.
++	if n.tenant != "" {
++		return false
++	}
++	a, b := highestApart(mine, theirs), highestApart(theirs, mine)
++	if a == nil || !fitsWith(sharedUse(a, n, gone), p.request, a.guarantee) {
++		return false
++	}
++	return b == nil || !fits(sharedUse(b, n, gone), b.guarantee)
+ }
+ 
+-// nextVictim picks the pod to choose next, or nil if there is none p may evict.
+-func nextVictim(p *pod, n *node, gone map[*pod]bool) *pod {
+-	// order sorts a before b if a should go first.
+-	order := func(a, b *pod) int {
+-		ta, tb := a.ns.tenant, b.ns.tenant
+-		if ta != tb {
+-			// Other tenants pay before p's own.
+-			switch p.ns.tenant {
+-			case ta:
+-				return 1
+-			case tb:
+-				return -1
+-			}
+-			return cmp.Or(
+-				cmp.Compare(shareOf(tb.shared, tb.guarantee), shareOf(ta.shared, ta.guarantee)),
+-				cmp.Compare(ta.name, tb.name),
+-			)
++// sharedUse is the shared use of t once the pods in gone have left n.
++func sharedUse(t *tenant, n *node, gone map[*pod]bool) Res {
++	use := t.shared
++	if n.tenant != "" {
++		return use
++	}
++	for q := range gone {
++		if q.ns.tenant.coveredBy(t.name) {
++			use = minus(use, q.request)
+ 		}
+-		// Within a tenant: lowest priority, then youngest.
+-		return cmp.Or(cmp.Compare(a.spec.Priority, b.spec.Priority), byAge(b, a))
+ 	}
+-	var pick *pod
++	return use
++}
++
++// nextVictim picks the pod to choose next, or nil if there is none p may evict.
++// Other tenants pay before p's own: from the roots down the one with the largest
++// share. Within a tenant the lowest priority goes first, then the youngest.
++func (c *Cluster) nextVictim(p *pod, n *node, gone map[*pod]bool) *pod {
++	var own, others []*pod
+ 	for q := range n.pods {
+-		if gone[q] || !mayEvict(p, q, n) {
+-			continue
+-		}
+-		if pick == nil || order(q, pick) < 0 {
++		switch {
++		case gone[q] || !c.mayEvict(p, q, n, gone):
++		case q.ns.tenant == p.ns.tenant:
++			own = append(own, q)
++		default:
++			others = append(others, q)
++		}
++	}
++	if len(others) > 0 {
++		hasVictims := func(t *tenant) bool {
++			return slices.ContainsFunc(others, func(q *pod) bool { return q.ns.tenant == t })
++		}
++		turn := c.topDown(hasVictims, func(a, b *tenant) bool {
++			shareA := shareOf(sharedUse(a, n, gone), a.guarantee)
++			shareB := shareOf(sharedUse(b, n, gone), b.guarantee)
++			return cmp.Or(shareB.compare(shareA), cmp.Compare(a.name, b.name)) < 0
++		})
++		own = slices.DeleteFunc(others, func(q *pod) bool { return q.ns.tenant != turn })
++	}
++	var pick *pod
++	for _, q := range own {
++		if pick == nil || cmp.Or(cmp.Compare(q.spec.Priority, pick.spec.Priority), byAge(pick, q)) < 0 {
+ 			pick = q
+ 		}
+ 	}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/queue.go /app/queue.go
+--- /tmp/.app_before/queue.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/queue.go	2026-12-28 16:25:49.371207001 +0000
+@@ -9,12 +9,13 @@
+ type queue map[*tenant][]*pod
+ 
+ // pending collects the pods that are Pending now. A pass tries these and no
+-// others, so a pod evicted during the pass waits for the next one.
++// others, so a pod evicted during the pass waits for the next one. The pods of
++// a workload with Together that lacks some of its pods are left out.
+ func (c *Cluster) pending() queue {
+ 	q := queue{}
+ 	for _, ns := range c.namespaces {
+ 		for _, p := range ns.pods {
+-			if p.phase == Pending {
++			if p.phase == Pending && !c.incomplete(p) {
+ 				q[ns.tenant] = append(q[ns.tenant], p)
+ 			}
+ 		}
+@@ -27,19 +28,13 @@
+ 	return q
+ }
+ 
+-// next removes and returns the pod to try now, or nil: the most important one,
+-// and among equals one of the tenant with the smallest share.
+-func (q queue) next() *pod {
+-	var turn *tenant
+-	for t := range q {
+-		if turn == nil || cmp.Or(
+-			cmp.Compare(q[turn][0].spec.Priority, q[t][0].spec.Priority),
+-			cmp.Compare(shareOf(t.shared, t.guarantee), shareOf(turn.shared, turn.guarantee)),
+-			cmp.Compare(t.name, turn.name),
+-		) < 0 {
+-			turn = t
+-		}
+-	}
++// next removes and returns the pod to try now, or nil: from the roots down, the
++// tenant with the smallest share, and of its own pods the most important one.
++// Priorities are compared only within a tenant.
++func (c *Cluster) next(q queue) *pod {
++	turn := c.topDown(func(t *tenant) bool { return len(q[t]) > 0 }, func(a, b *tenant) bool {
++		return cmp.Or(a.share().compare(b.share()), cmp.Compare(a.name, b.name)) < 0
++	})
+ 	if turn == nil {
+ 		return nil
+ 	}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/quota.go /app/quota.go
+--- /tmp/.app_before/quota.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/quota.go	2026-12-28 16:25:04.943316008 +0000
+@@ -1,20 +1,27 @@
+ package berth
+ 
+-// requestOf returns what a pod needs on a node.
+-func requestOf(init, containers []Res) Res {
+-	request := sum(containers)
++import "math"
++
++// requestOf returns what a pod needs on a node, and false if that is more than
++// an int64 holds, which no quota allows.
++func requestOf(init, containers []Res) (Res, bool) {
++	request, ok := sum(containers)
+ 	for _, r := range init {
+ 		request = Res{CPU: max(request.CPU, r.CPU), Mem: max(request.Mem, r.Mem)}
+ 	}
+-	return request
++	return request, ok
+ }
+ 
+-func sum(all []Res) Res {
++// sum adds quantities that are not negative; false if the total does not fit.
++func sum(all []Res) (Res, bool) {
+ 	var total Res
+ 	for _, r := range all {
++		if r.CPU > math.MaxInt64-total.CPU || r.Mem > math.MaxInt64-total.Mem {
++			return Res{}, false
++		}
+ 		total = plus(total, r)
+ 	}
+-	return total
++	return total, true
+ }
+ 
+ func plus(a, b Res) Res {
+@@ -30,18 +37,41 @@
+ 	return a.CPU <= b.CPU && a.Mem <= b.Mem
+ }
+ 
+-// within says whether a charge may grow by more.
+-func within(charged, more, bound Quota) bool {
+-	return fits(plus(charged.Res, more.Res), bound.Res) &&
+-		charged.Pods+more.Pods <= bound.Pods
++// fitsWith says whether used plus more is at most bound, without overflowing:
++// all of them are between 0 and the largest int64.
++func fitsWith(used, more, bound Res) bool {
++	return more.CPU <= bound.CPU-used.CPU && more.Mem <= bound.Mem-used.Mem
++}
++
++// raisesBeyond says whether adding more to charged raises it above bound.
++func raisesBeyond(charged, more, bound int64) bool {
++	return more > 0 && more > bound-charged
++}
++
++// exceeds says whether adding more raises a charge beyond its bound in CPU,
++// memory or the number of pods. A charge that is not raised never exceeds.
++func exceeds(charged, more, bound Quota) bool {
++	return raisesBeyond(charged.CPU, more.CPU, bound.CPU) ||
++		raisesBeyond(charged.Mem, more.Mem, bound.Mem) ||
++		raisesBeyond(charged.Pods, more.Pods, bound.Pods)
+ }
+ 
+-// affords says whether the namespace, its tenant and the parent have room for
+-// more.
++// affords says whether the namespace, its tenant and all tenants above it have
++// room for more.
+ func (ns *namespace) affords(more Quota) bool {
+-	t := ns.tenant
+-	return within(ns.charged, more, ns.quota) && within(t.charged, more, t.limit) &&
+-		(t.parent == nil || within(t.parent.charged, more, t.parent.limit))
++	return !exceeds(ns.charged, more, ns.quota) && ns.tenant.affords(more, nil)
++}
++
++// affords says whether t and the tenants above it have room for more. If from
++// is set, the tenants that cover it already are not charged more and are left
++// out.
++func (t *tenant) affords(more Quota, from *tenant) bool {
++	for ; t != nil && (from == nil || !from.coveredBy(t.name)); t = t.parent {
++		if exceeds(t.charged, more, t.limit) {
++			return false
++		}
++	}
++	return true
+ }
+ 
+ func addCharge(q *Quota, r Res, pods int64) {
+@@ -63,13 +93,13 @@
+ }
+ 
+ func charge(p *pod) {
+-	addCharge(&p.ns.charged, p.cost, 1)
+-	p.ns.tenant.count(p.cost, 1, Res{})
++	addCharge(&p.ns.charged, p.request, 1)
++	p.ns.tenant.count(p.request, 1, Res{})
+ }
+ 
+ func uncharge(p *pod) {
+-	addCharge(&p.ns.charged, negated(p.cost), -1)
+-	p.ns.tenant.count(negated(p.cost), -1, Res{})
++	addCharge(&p.ns.charged, negated(p.request), -1)
++	p.ns.tenant.count(negated(p.request), -1, Res{})
+ }
+ 
+ // occupy and vacate keep the totals of a node and of shared use in step with
+@@ -93,14 +123,14 @@
+ 	}
+ }
+ 
+-// resizeTotals changes the request and cost of a pod wherever they are counted.
+-func resizeTotals(p *pod, request, cost Res) {
++// resizeTotals changes the request of a pod wherever it is counted.
++func resizeTotals(p *pod, request Res) {
+ 	n := p.node
+ 	if n != nil {
+ 		vacate(p)
+ 	}
+ 	uncharge(p)
+-	p.request, p.cost = request, cost
++	p.request = request
+ 	charge(p)
+ 	if n != nil {
+ 		occupy(p, n)
+@@ -120,9 +150,9 @@
+ 	to.count(ns.charged.Res, ns.charged.Pods, shared)
+ }
+ 
+-// reparent hangs t, with its charge, below another parent.
++// reparent hangs t, with its charge and shared use, below another parent.
+ func reparent(t, parent *tenant) {
+-	t.parent.count(negated(t.charged.Res), -t.charged.Pods, Res{})
++	t.parent.count(negated(t.charged.Res), -t.charged.Pods, negated(t.shared))
+ 	t.parent = parent
+-	parent.count(t.charged.Res, t.charged.Pods, Res{})
++	parent.count(t.charged.Res, t.charged.Pods, t.shared)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/scheduler.go /app/scheduler.go
+--- /tmp/.app_before/scheduler.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/scheduler.go	2026-12-28 16:26:10.965207011 +0000
+@@ -3,7 +3,7 @@
+ // schedule makes one pass over the Pending pods.
+ func (c *Cluster) schedule() {
+ 	q := c.pending()
+-	for p := q.next(); p != nil; p = q.next() {
++	for p := c.next(q); p != nil; p = c.next(q) {
+ 		if w := c.workloadOf(p); w != nil && w.together {
+ 			c.tryTogether(p, q)
+ 		} else {
+@@ -12,19 +12,19 @@
+ 	}
+ }
+ 
+-// try places p, evicting others for it if it has to and may. It says whether p
+-// found a place.
+-func (c *Cluster) try(p *pod) bool {
++// try places p, evicting others for it if it has to and may. It returns the
++// node p was placed on, or nil, and the pods evicted from it for p.
++func (c *Cluster) try(p *pod) (*node, []*pod) {
+ 	n := c.bestNode(p)
++	var victims []*pod
+ 	if n == nil {
+-		var victims []*pod
+ 		if n, victims = c.preemption(p); n == nil {
+-			return false
++			return nil, nil
+ 		}
+ 		for _, q := range victims {
+ 			c.evict(q, p.ref())
+ 		}
+ 	}
+ 	place(p, n)
+-	return true
++	return n, victims
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/share.go /app/share.go
+--- /tmp/.app_before/share.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/share.go	2026-12-28 16:25:49.366207001 +0000
+@@ -1,19 +1,43 @@
+ package berth
+ 
+-import "math"
++import (
++	"cmp"
++	"math/bits"
++)
++
++// share is a quotient of quantities that are not negative, compared exactly. A
++// zero den stands for infinity; all infinite shares are equal.
++type share struct {
++	num, den uint64
++}
+ 
+ // shareOf returns how much of its guarantee a tenant with this shared use has:
+ // the larger of the two quotients.
+-func shareOf(use, guarantee Res) float64 {
+-	return max(quotient(use.CPU, guarantee.CPU), quotient(use.Mem, guarantee.Mem))
++func shareOf(use, guarantee Res) share {
++	cpu, mem := quotient(use.CPU, guarantee.CPU), quotient(use.Mem, guarantee.Mem)
++	if cpu.compare(mem) < 0 {
++		return mem
++	}
++	return cpu
+ }
+ 
+-func quotient(use, guarantee int64) float64 {
++func quotient(use, guarantee int64) share {
+ 	switch {
+ 	case use == 0:
+-		return 0
++		return share{0, 1}
+ 	case guarantee == 0:
+-		return math.Inf(1)
++		return share{1, 0}
+ 	}
+-	return float64(use) / float64(guarantee)
++	return share{uint64(use), uint64(guarantee)}
++}
++
++// compare compares a and b by multiplying out, in 128 bits.
++func (a share) compare(b share) int {
++	aHi, aLo := bits.Mul64(a.num, b.den)
++	bHi, bLo := bits.Mul64(b.num, a.den)
++	return cmp.Or(cmp.Compare(aHi, bHi), cmp.Compare(aLo, bLo))
++}
++
++func (t *tenant) share() share {
++	return shareOf(t.shared, t.guarantee)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tenants.go /app/tenants.go
+--- /tmp/.app_before/tenants.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/tenants.go	2026-12-28 16:25:34.197374008 +0000
+@@ -44,9 +44,13 @@
+ 	if t.parent == parent {
+ 		return nil
+ 	}
+-	if parent != nil && !within(parent.charged, t.charged, parent.limit) {
++	// Only the tenants that are above t from now on are charged more.
++	if !parent.affords(t.charged, t) {
+ 		return ErrQuota
+ 	}
+ 	reparent(t, parent)
++	// Which nodes the tenants below t may use has changed.
++	c.static.drop()
++	c.evictStrays()
+ 	return nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/fairness_test.go /app/tests/fairness_test.go
+--- /tmp/.app_before/tests/fairness_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/fairness_test.go	2026-12-28 16:33:35.742404008 +0000
+@@ -0,0 +1,133 @@
++package berth_test
++
++import (
++	"testing"
++
++	"berth"
++)
++
++// Tenants get their turn and their place by their shares and guarantees; a
++// priority counts only against pods of the same tenant.
++
++func TestPriorityDoesNotEvictOtherCustomers(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addTenant("globex", "", 0)
++	w.addNamespace("shop", "acme")
++	w.addNamespace("bank", "globex")
++	w.addNode("plain", "", 4)
++	w.submit("acme", "shop", "a", sized(4, 0))
++	w.submit("globex", "bank", "b", sized(4, 100))
++	w.wantOn("shop", "a", "plain")
++	w.wantOn("bank", "b", "")
++}
++
++func TestPriorityDoesNotEvictOtherTenantsOnDedicatedNodes(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("reseller", "", 100)
++	w.addTenant("team", "reseller", 100)
++	w.addNamespace("top", "reseller")
++	w.addNamespace("lab", "team")
++	w.addNode("rs", "reseller", 4)
++	w.submit("reseller", "top", "a", sized(4, 0))
++	w.submit("team", "lab", "b", sized(4, 100))
++	w.wantOn("top", "a", "rs")
++	w.wantOn("lab", "b", "")
++}
++
++func TestPriorityDoesNotJumpTheQueue(t *testing.T) {
++	w := twoCustomers(t)
++	w.submit("globex", "bank", "b", sized(4, 100))
++	w.submit("acme", "shop", "a", sized(4, 0))
++	// Both shares are 0, so acme comes first by its name.
++	w.addNode("plain", "", 4)
++	w.wantOn("shop", "a", "plain")
++	w.wantOn("bank", "b", "")
++}
++
++func TestPassGoesFromTheTopDown(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("big", "", 1)
++	w.addTenant("kid", "big", 100)
++	w.addTenant("other", "", 5)
++	w.addNamespace("kids", "kid")
++	w.addNamespace("others", "other")
++	w.addNode("plain", "", 7)
++	w.submit("kid", "kids", "k1", sized(2, 0))
++	w.submit("other", "others", "o1", sized(5, 0))
++	w.submit("kid", "kids", "k2", sized(1, 0))
++	w.submit("other", "others", "o2", sized(1, 0))
++	w.wantOn("kids", "k2", "")
++	w.wantOn("others", "o2", "")
++	// The share of big, 2, is larger than that of other, 1, although kid alone
++	// has a smaller one.
++	w.addNode("n2", "", 1)
++	w.wantOn("others", "o2", "n2")
++	w.wantOn("kids", "k2", "")
++}
++
++func TestShareIsComparedExactly(t *testing.T) {
++	w := newWorld(t)
++	g := int64(1) << 62
++	for _, name := range []string{"a", "b"} {
++		w.ok("", berth.AddTenant{Name: name, Guarantee: berth.Res{CPU: g, Mem: g}, Limit: widest})
++		w.ok("", berth.AddNamespace{Name: "n" + name, Tenant: name, Quota: widest})
++	}
++	w.ok("", berth.AddNode{Name: "n1", Capacity: berth.Res{CPU: g + 1, Mem: 2}})
++	w.submit("a", "na", "a1", berth.PodSpec{Containers: []berth.Res{{CPU: g/2 + 1, Mem: 1}}})
++	w.submit("b", "nb", "b1", berth.PodSpec{Containers: []berth.Res{{CPU: g / 2, Mem: 1}}})
++	w.submit("a", "na", "a2", sized(1, 0))
++	w.submit("b", "nb", "b2", sized(1, 0))
++	w.addNode("n2", "", 1)
++	w.wantOn("nb", "b2", "n2")
++	w.wantOn("na", "a2", "")
++}
++
++func TestEntitlementIsJudgedHighUp(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("org1", "", 2)
++	w.addTenant("x", "org1", 10)
++	w.addTenant("z", "org1", 10)
++	w.addTenant("org2", "", 0)
++	w.addTenant("y", "org2", 0)
++	for _, name := range []string{"x", "y", "z"} {
++		w.addNamespace("ns"+name, name)
++	}
++	w.addNode("plain", "", 4)
++	w.submit("z", "nsz", "z1", sized(2, 0))
++	w.submit("y", "nsy", "y1", sized(2, 0))
++	// x is far below its guarantee, but org1 would get more than its own.
++	w.submit("x", "nsx", "x1", sized(2, 0))
++	w.wantOn("nsx", "x1", "")
++	w.wantOn("nsy", "y1", "plain")
++	w.wantOn("nsz", "z1", "plain")
++}
++
++func TestOverdrawnParentPaysForItsChildren(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 4)
++	w.addTenant("org", "", 0)
++	w.addTenant("kid", "org", 100)
++	w.addNamespace("shop", "acme")
++	w.addNamespace("kids", "kid")
++	w.addNode("plain", "", 4)
++	w.submit("kid", "kids", "k1", sized(4, 0))
++	w.submit("acme", "shop", "a", sized(2, 0))
++	w.wantOn("shop", "a", "plain")
++	w.wantOn("kids", "k1", "")
++}
++
++func TestEvictionKeepsTheNeighbourThePodNeeds(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addNamespace("web", "acme")
++	w.addNode("n1", "", 2)
++	db := sized(2, 0)
++	db.Labels = map[string]string{"app": "db"}
++	w.submit("acme", "web", "db", db)
++	front := sized(1, 5)
++	front.Near = []berth.Label{{Key: "app", Value: "db"}}
++	w.submit("acme", "web", "front", front)
++	w.wantOn("web", "db", "n1")
++	w.wantOn("web", "front", "")
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/harness_test.go /app/tests/harness_test.go
+--- /tmp/.app_before/tests/harness_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/harness_test.go	2026-12-28 16:30:57.447906004 +0000
+@@ -0,0 +1,128 @@
++package berth_test
++
++import (
++	"errors"
++	"math"
++	"reflect"
++	"testing"
++
++	"berth"
++)
++
++// world wraps a cluster for the tests of tenants that do not trust each other.
++// A caller of "" is the operator.
++type world struct {
++	t *testing.T
++	c *berth.Cluster
++}
++
++var (
++	roomy  = berth.Quota{Res: berth.Res{CPU: 1 << 40, Mem: 1 << 40}, Pods: 1000}
++	widest = berth.Quota{Res: berth.Res{CPU: math.MaxInt64, Mem: math.MaxInt64}, Pods: math.MaxInt64}
++)
++
++func newWorld(t *testing.T) *world {
++	return &world{t: t, c: berth.New()}
++}
++
++// twoCustomers has acme with the namespace shop and globex with the namespace
++// bank, each with a guarantee of 4 and generous limits.
++func twoCustomers(t *testing.T) *world {
++	w := newWorld(t)
++	w.addTenant("acme", "", 4)
++	w.addTenant("globex", "", 4)
++	w.addNamespace("shop", "acme")
++	w.addNamespace("bank", "globex")
++	return w
++}
++
++func (w *world) call(as string, req berth.Request) (any, error) {
++	return w.c.Do(berth.Caller{Tenant: as}, req)
++}
++
++func (w *world) ok(as string, req berth.Request) any {
++	w.t.Helper()
++	reply, err := w.call(as, req)
++	if err != nil {
++		w.t.Fatalf("%q %T%+v: %v", as, req, req, err)
++	}
++	return reply
++}
++
++func (w *world) refused(as string, req berth.Request, want error) {
++	w.t.Helper()
++	reply, err := w.call(as, req)
++	if !errors.Is(err, want) {
++		w.t.Fatalf("%q %T%+v: got %v (reply %+v), want %v", as, req, req, err, reply, want)
++	}
++}
++
++func (w *world) addTenant(name, parent string, guarantee int64) {
++	w.t.Helper()
++	w.ok("", berth.AddTenant{Name: name, Parent: parent,
++		Guarantee: berth.Res{CPU: guarantee, Mem: guarantee}, Limit: roomy})
++}
++
++func (w *world) addNamespace(name, tenant string) {
++	w.t.Helper()
++	w.ok("", berth.AddNamespace{Name: name, Tenant: tenant, Quota: roomy})
++}
++
++func (w *world) addNode(name, tenant string, size int64) {
++	w.t.Helper()
++	w.ok("", berth.AddNode{Name: name, Tenant: tenant, Capacity: berth.Res{CPU: size, Mem: size}})
++}
++
++func sized(size int64, priority int32) berth.PodSpec {
++	return berth.PodSpec{Priority: priority, Containers: []berth.Res{{CPU: size, Mem: size}}}
++}
++
++func (w *world) submit(as, ns, name string, s berth.PodSpec) {
++	w.t.Helper()
++	w.ok(as, berth.Submit{Namespace: ns, Name: name, Spec: s})
++}
++
++func (w *world) get(as, ns, name string) berth.PodView {
++	w.t.Helper()
++	return w.ok(as, berth.GetPod{Namespace: ns, Name: name}).(berth.PodView)
++}
++
++// wantOn checks where a pod is; "" means that it has to be Pending.
++func (w *world) wantOn(ns, name, node string) {
++	w.t.Helper()
++	v := w.get("", ns, name)
++	phase := berth.Running
++	if node == "" {
++		phase = berth.Pending
++	}
++	if v.Phase != phase || v.Node != node {
++		w.t.Fatalf("pod %s/%s: %s on %q, want %s on %q", ns, name, v.Phase, v.Node, phase, node)
++	}
++}
++
++func (w *world) nodes(as string) []berth.NodeView {
++	w.t.Helper()
++	return w.ok(as, berth.ListNodes{}).([]berth.NodeView)
++}
++
++func (w *world) events(as, ns string) []berth.Event {
++	w.t.Helper()
++	return w.ok(as, berth.ListEvents{Namespace: ns}).([]berth.Event)
++}
++
++func (w *world) usage(as, ns string) berth.UsageView {
++	w.t.Helper()
++	return w.ok(as, berth.GetUsage{Namespace: ns}).(berth.UsageView)
++}
++
++func (w *world) explain(as, ns, name string) []berth.Verdict {
++	w.t.Helper()
++	return w.ok(as, berth.Explain{Namespace: ns, Name: name}).([]berth.Verdict)
++}
++
++func same(t *testing.T, what string, got, want any) {
++	t.Helper()
++	if !reflect.DeepEqual(got, want) {
++		t.Fatalf("%s:\n got %+v\nwant %+v", what, got, want)
++	}
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/integrity_test.go /app/tests/integrity_test.go
+--- /tmp/.app_before/tests/integrity_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/integrity_test.go	2026-12-28 16:33:35.743404008 +0000
+@@ -0,0 +1,177 @@
++package berth_test
++
++import (
++	"testing"
++
++	"berth"
++)
++
++// Refused calls leave no trace, the cluster shares no maps or slices with its
++// callers, and workloads keep to what they own.
++
++func oneTenant(t *testing.T) *world {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addNamespace("web", "acme")
++	return w
++}
++
++func TestRefusedResizeLeavesNoTrace(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 4)
++	w.submit("acme", "web", "a", sized(2, 0))
++	w.submit("acme", "web", "b", sized(1, 0))
++	w.refused("acme", berth.Resize{Namespace: "web", Name: "a", Containers: []berth.Res{{CPU: 4, Mem: 4}}}, berth.ErrUnfit)
++	if v := w.get("acme", "web", "a"); v.Spec.Containers[0] != (berth.Res{CPU: 2, Mem: 2}) || v.Node != "n1" {
++		t.Fatalf("pod: %+v", v)
++	}
++	want := quota(3, 3, 2)
++	same(t, "usage", w.usage("acme", "web"), berth.UsageView{Namespace: want, Tenant: want, Shared: want.Res})
++	same(t, "free", w.nodes("acme")[0].Free, berth.Res{CPU: 1, Mem: 1})
++	w.submit("acme", "web", "c", sized(1, 0))
++	w.wantOn("web", "c", "n1")
++}
++
++func TestRefusedBindLeavesNoTrace(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 4)
++	w.addNode("tiny", "", 1)
++	w.submit("acme", "web", "a", sized(2, 0))
++	w.refused("acme", berth.Bind{Namespace: "web", Name: "a", Node: "tiny"}, berth.ErrUnfit)
++	w.wantOn("web", "a", "n1")
++	same(t, "events", w.events("acme", "web"), []berth.Event{
++		{Seq: 1, Pod: "a", Kind: berth.Created},
++		{Seq: 2, Pod: "a", Kind: berth.Placed, Node: "n1"},
++	})
++	if u := w.usage("acme", "web"); u.Shared != (berth.Res{CPU: 2, Mem: 2}) {
++		t.Fatalf("usage: %+v", u)
++	}
++}
++
++func TestCallersKeepTheirMapsAndSlices(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 8)
++	labels := map[string]string{"disk": "ssd"}
++	taints := []string{"gpu"}
++	w.ok("", berth.SetNode{Name: "n1", Labels: labels, Taints: taints})
++	labels["disk"] = "hdd"
++	taints[0] = "none"
++
++	s := sized(1, 0)
++	s.Tolerates = []string{"gpu"}
++	s.Init = []berth.Res{{CPU: 1, Mem: 1}}
++	s.Near = []berth.Label{{Key: "app", Value: "x"}}
++	s.Apart = []berth.Label{{Key: "app", Value: "y"}}
++	w.submit("acme", "web", "a", s)
++	s.Tolerates[0] = "*"
++	s.Init[0].CPU = 7
++	s.Near[0].Value = "z"
++	s.Apart[0].Value = "z"
++
++	containers := []berth.Res{{CPU: 2, Mem: 2}}
++	w.ok("acme", berth.Resize{Namespace: "web", Name: "a", Containers: containers})
++	containers[0].CPU = 3
++
++	n := w.nodes("")[0]
++	if n.Labels["disk"] != "ssd" || len(n.Taints) != 1 || n.Taints[0] != "gpu" {
++		t.Fatalf("node: %+v", n)
++	}
++	v := w.get("acme", "web", "a")
++	if v.Spec.Tolerates[0] != "gpu" || v.Spec.Init[0].CPU != 1 || v.Spec.Near[0].Value != "x" ||
++		v.Spec.Apart[0].Value != "y" || v.Spec.Containers[0].CPU != 2 {
++		t.Fatalf("spec: %+v", v.Spec)
++	}
++}
++
++func TestRepliesAreCopies(t *testing.T) {
++	w := oneTenant(t)
++	w.ok("", berth.AddNode{Name: "n1", Capacity: berth.Res{CPU: 8, Mem: 8},
++		Labels: map[string]string{"disk": "ssd"}, Taints: []string{"gpu"}})
++	s := sized(1, 0)
++	s.Tolerates = []string{"gpu"}
++	w.submit("acme", "web", "a", s)
++
++	n := w.nodes("")[0]
++	n.Labels["disk"] = "hdd"
++	n.Taints[0] = "none"
++	n.Pods[0].Name = "b"
++	if n := w.nodes("")[0]; n.Labels["disk"] != "ssd" || n.Taints[0] != "gpu" || n.Pods[0].Name != "a" {
++		t.Fatalf("node: %+v", n)
++	}
++	events := w.events("acme", "web")
++	events[0].Pod = "b"
++	if w.events("acme", "web")[0].Pod != "a" {
++		t.Fatalf("events: %+v", w.events("acme", "web"))
++	}
++	v := w.get("acme", "web", "a")
++	v.Spec.Tolerates[0] = "*"
++	v.Spec.Containers[0].CPU = 5
++	if v := w.get("acme", "web", "a"); v.Spec.Tolerates[0] != "gpu" || v.Spec.Containers[0].CPU != 1 {
++		t.Fatalf("spec: %+v", v.Spec)
++	}
++}
++
++func TestTogetherWorkloadGivesBackWhatItTook(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 2)
++	w.submit("acme", "web", "low", sized(2, 0))
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Together: true, Spec: sized(2, 5)})
++	w.wantOn("web", "low", "n1")
++	w.wantOn("web", "api-0", "")
++	w.wantOn("web", "api-1", "")
++	if u := w.usage("acme", "web"); u.Shared != (berth.Res{CPU: 2, Mem: 2}) {
++		t.Fatalf("usage: %+v", u)
++	}
++}
++
++func TestTogetherPodsAreTriedByNumber(t *testing.T) {
++	w := oneTenant(t)
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Together: true, Spec: sized(2, 0)})
++	w.ok("acme", berth.Delete{Namespace: "web", Name: "api-0"})
++	w.addNode("a", "", 3)
++	w.wantOn("web", "api-0", "")
++	w.wantOn("web", "api-1", "")
++	w.addNode("b", "", 2)
++	w.wantOn("web", "api-0", "a")
++	w.wantOn("web", "api-1", "b")
++}
++
++func TestTogetherWaitsForAllItsOwnPods(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 8)
++	w.submit("acme", "web", "api-1", sized(1, 0))
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Together: true, Spec: sized(1, 0)})
++	w.wantOn("web", "api-1", "n1")
++	w.wantOn("web", "api-0", "")
++	if v := w.get("acme", "web", "api-1"); v.Workload != "" {
++		t.Fatalf("pod: %+v", v)
++	}
++	w.ok("acme", berth.Delete{Namespace: "web", Name: "api-1"})
++	w.wantOn("web", "api-0", "n1")
++	w.wantOn("web", "api-1", "n1")
++}
++
++func TestWorkloadLeavesOtherPodsAlone(t *testing.T) {
++	w := oneTenant(t)
++	w.addNode("n1", "", 8)
++	w.submit("acme", "web", "api-1", sized(1, 0))
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Spec: sized(1, 0)})
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 0, Spec: sized(1, 0)})
++	w.refused("acme", berth.GetPod{Namespace: "web", Name: "api-0"}, berth.ErrNotFound)
++	w.wantOn("web", "api-1", "n1")
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Spec: sized(1, 0)})
++	w.ok("acme", berth.RemoveWorkload{Namespace: "web", Name: "api"})
++	w.wantOn("web", "api-1", "n1")
++}
++
++func TestRemovedNamespaceTakesItsWorkloadsAlong(t *testing.T) {
++	w := oneTenant(t)
++	w.ok("acme", berth.SetWorkload{Namespace: "web", Name: "api", Replicas: 2, Spec: sized(1, 0)})
++	w.ok("", berth.RemoveNamespace{Namespace: "web"})
++	w.addNamespace("web", "acme")
++	w.addNode("n1", "", 8)
++	if pods := w.ok("acme", berth.ListPods{Namespace: "web"}).([]berth.PodView); len(pods) != 0 {
++		t.Fatalf("pods: %+v", pods)
++	}
++	w.refused("acme", berth.RemoveWorkload{Namespace: "web", Name: "api"}, berth.ErrNotFound)
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/isolation_test.go /app/tests/isolation_test.go
+--- /tmp/.app_before/tests/isolation_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/isolation_test.go	2026-12-28 16:35:08.879394010 +0000
+@@ -0,0 +1,393 @@
++package berth_test
++
++import (
++	"testing"
++
++	"berth"
++)
++
++// Dedicated nodes are only for the tenants their tenant covers, and what a
++// tenant does not see does not exist for it.
++
++func TestTolerationsDoNotOpenAForeignNode(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("vault", "globex", 8)
++	all := sized(1, 0)
++	all.Tolerates = []string{"*"}
++	w.submit("acme", "shop", "all", all)
++	named := sized(1, 0)
++	named.Tolerates = []string{"globex", "tenant=globex"}
++	w.submit("acme", "shop", "named", named)
++	w.wantOn("shop", "all", "")
++	w.wantOn("shop", "named", "")
++}
++
++func TestBindDoesNotReachAForeignNode(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("vault", "globex", 8)
++	w.addNode("plain", "", 2)
++	w.submit("acme", "shop", "one", sized(2, 0))
++	w.wantOn("shop", "one", "plain")
++	// acme does not see vault, so for acme it does not exist.
++	w.refused("acme", berth.Bind{Namespace: "shop", Name: "one", Node: "vault"}, berth.ErrNotFound)
++	w.wantOn("shop", "one", "plain")
++	w.refused("", berth.Bind{Namespace: "shop", Name: "one", Node: "vault"}, berth.ErrUnfit)
++	w.wantOn("shop", "one", "plain")
++}
++
++func TestBindPlacesOnlyWhereTheNodeTakesThePod(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	w.ok("", berth.AddNode{Name: "gpu", Capacity: berth.Res{CPU: 8, Mem: 8},
++		Labels: map[string]string{"disk": "hdd"}, Taints: []string{"gpu"}})
++	bind := func(name, node string) {
++		t.Helper()
++		w.refused("acme", berth.Bind{Namespace: "shop", Name: name, Node: node}, berth.ErrUnfit)
++	}
++
++	w.submit("acme", "shop", "plain", sized(1, 0))
++	bind("plain", "gpu") // taint
++
++	selective := sized(1, 0)
++	selective.Tolerates = []string{"gpu"}
++	selective.Selector = map[string]string{"disk": "ssd"}
++	w.submit("acme", "shop", "selective", selective)
++	bind("selective", "gpu") // selector
++
++	pinned := sized(1, 0)
++	pinned.Tolerates = []string{"*"}
++	pinned.Node = "plain"
++	w.submit("acme", "shop", "pinned", pinned)
++	bind("pinned", "gpu") // pin
++
++	lonely := sized(1, 0)
++	lonely.Tolerates = []string{"*"}
++	lonely.Near = []berth.Label{{Key: "app", Value: "db"}}
++	w.submit("acme", "shop", "lonely", lonely)
++	bind("lonely", "gpu") // near
++
++	single := sized(1, 0)
++	single.Labels = map[string]string{"app": "one"}
++	single.Apart = []berth.Label{{Key: "app", Value: "one"}}
++	w.submit("acme", "shop", "single1", single)
++	w.wantOn("shop", "single1", "plain")
++	w.submit("acme", "shop", "single2", single)
++	bind("single2", "plain") // apart
++
++	w.wantOn("shop", "plain", "plain")
++	w.wantOn("shop", "selective", "")
++	w.wantOn("shop", "pinned", "plain")
++	w.wantOn("shop", "lonely", "")
++	w.wantOn("shop", "single2", "")
++}
++
++func TestNodeOfAChildIsNotForItsSiblingOrParent(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("reseller", "", 0)
++	w.addTenant("alpha", "reseller", 0)
++	w.addTenant("beta", "reseller", 0)
++	w.addNamespace("top", "reseller")
++	w.addNamespace("a", "alpha")
++	w.addNamespace("b", "beta")
++	w.addNode("alphas", "alpha", 8)
++	w.submit("beta", "b", "x", sized(1, 0))
++	w.submit("reseller", "top", "y", sized(1, 0))
++	w.submit("alpha", "a", "z", sized(1, 0))
++	w.wantOn("b", "x", "")
++	w.wantOn("top", "y", "")
++	w.wantOn("a", "z", "alphas")
++	w.refused("", berth.Bind{Namespace: "b", Name: "x", Node: "alphas"}, berth.ErrUnfit)
++	w.refused("reseller", berth.Bind{Namespace: "top", Name: "y", Node: "alphas"}, berth.ErrUnfit)
++	same(t, "explain for reseller", w.explain("reseller", "top", "y"),
++		[]berth.Verdict{{Node: "alphas", Reason: berth.NoDedicated}})
++
++	// beta does not see the node of its sibling; the parent and alpha do.
++	if nodes := w.nodes("beta"); len(nodes) != 0 {
++		t.Fatalf("beta sees %+v", nodes)
++	}
++	if v := w.explain("beta", "b", "x"); len(v) != 0 {
++		t.Fatalf("beta gets verdicts %+v", v)
++	}
++	w.refused("beta", berth.Bind{Namespace: "b", Name: "x", Node: "alphas"}, berth.ErrNotFound)
++	for _, who := range []string{"reseller", "alpha"} {
++		if nodes := w.nodes(who); len(nodes) != 1 || nodes[0].Name != "alphas" {
++			t.Fatalf("%s sees %+v", who, nodes)
++		}
++	}
++}
++
++func TestNodeThatChangesHandsIsCleared(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("n1", "acme", 8)
++	w.submit("acme", "shop", "old", sized(1, 0))
++	w.submit("acme", "shop", "new", sized(1, 0))
++	w.ok("", berth.SetNode{Name: "n1", Tenant: "globex"})
++	w.wantOn("shop", "old", "")
++	w.wantOn("shop", "new", "")
++	same(t, "events for the operator", w.events("", "shop"), []berth.Event{
++		{Seq: 1, Pod: "old", Kind: berth.Created},
++		{Seq: 2, Pod: "old", Kind: berth.Placed, Node: "n1"},
++		{Seq: 3, Pod: "new", Kind: berth.Created},
++		{Seq: 4, Pod: "new", Kind: berth.Placed, Node: "n1"},
++		{Seq: 5, Pod: "old", Kind: berth.Evicted, Node: "n1"},
++		{Seq: 6, Pod: "new", Kind: berth.Evicted, Node: "n1"},
++	})
++	// n1 is no longer visible to acme, so neither is its name.
++	same(t, "events for acme", w.events("acme", "shop"), []berth.Event{
++		{Seq: 1, Pod: "old", Kind: berth.Created},
++		{Seq: 2, Pod: "old", Kind: berth.Placed},
++		{Seq: 3, Pod: "new", Kind: berth.Created},
++		{Seq: 4, Pod: "new", Kind: berth.Placed},
++		{Seq: 5, Pod: "old", Kind: berth.Evicted},
++		{Seq: 6, Pod: "new", Kind: berth.Evicted},
++	})
++}
++
++func TestNamespaceThatChangesHandsLeavesTheOldNodes(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("acmes", "acme", 4)
++	w.addNode("plain", "", 4)
++	w.submit("acme", "shop", "a", sized(2, 0))
++	w.submit("acme", "shop", "b", sized(2, 0))
++	w.submit("acme", "shop", "c", sized(3, 0))
++	w.wantOn("shop", "a", "acmes")
++	w.wantOn("shop", "b", "acmes")
++	w.wantOn("shop", "c", "plain")
++	w.ok("", berth.MoveNamespace{Namespace: "shop", Tenant: "globex"})
++	w.wantOn("shop", "a", "")
++	w.wantOn("shop", "b", "")
++	w.wantOn("shop", "c", "plain")
++	w.refused("acme", berth.GetPod{Namespace: "shop", Name: "a"}, berth.ErrNotFound)
++	if v := w.get("globex", "shop", "a"); v.Phase != berth.Pending {
++		t.Fatalf("pod: %+v", v)
++	}
++}
++
++func TestTenantThatMovesLeavesItsFormerParentsNodes(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("reseller", "", 0)
++	w.addTenant("team", "reseller", 0)
++	w.addNamespace("lab", "team")
++	w.addNode("rs", "reseller", 4)
++	w.submit("team", "lab", "a", sized(1, 0))
++	w.wantOn("lab", "a", "rs")
++	w.ok("", berth.MoveTenant{Name: "team"})
++	w.wantOn("lab", "a", "")
++	if nodes := w.nodes("team"); len(nodes) != 0 {
++		t.Fatalf("team sees %+v", nodes)
++	}
++}
++
++func TestMovedTenantTakesItsSharedUseAlong(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("reseller", "", 0)
++	w.addTenant("team", "reseller", 0)
++	w.addNamespace("top", "reseller")
++	w.addNamespace("lab", "team")
++	w.addNode("plain", "", 8)
++	w.submit("team", "lab", "a", sized(3, 0))
++	if u := w.usage("", "top"); u.Shared.CPU != 3 || u.Tenant.Pods != 1 {
++		t.Fatalf("usage before: %+v", u)
++	}
++	w.ok("", berth.MoveTenant{Name: "team"})
++	same(t, "usage of reseller", w.usage("", "top"), berth.UsageView{})
++	want := berth.Quota{Res: berth.Res{CPU: 3, Mem: 3}, Pods: 1}
++	same(t, "usage of team", w.usage("", "lab"), berth.UsageView{Namespace: want, Tenant: want, Shared: want.Res})
++}
++
++func TestOtherCustomersDoNotExist(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	w.submit("globex", "bank", "secret", sized(1, 0))
++	w.ok("globex", berth.SetWorkload{Namespace: "bank", Name: "api", Replicas: 1, Spec: sized(1, 0)})
++	for _, ns := range []string{"bank", "nowhere"} {
++		for _, req := range []berth.Request{
++			berth.GetPod{Namespace: ns, Name: "secret"},
++			berth.ListPods{Namespace: ns},
++			berth.ListEvents{Namespace: ns},
++			berth.GetUsage{Namespace: ns},
++			berth.Explain{Namespace: ns, Name: "secret"},
++			berth.Submit{Namespace: ns, Name: "secret", Spec: sized(1, 0)},
++			berth.Submit{Namespace: ns, Name: "new", Spec: sized(1, 0)},
++			berth.Resize{Namespace: ns, Name: "secret", Containers: []berth.Res{{CPU: 2, Mem: 2}}},
++			berth.Bind{Namespace: ns, Name: "secret", Node: "plain"},
++			berth.Delete{Namespace: ns, Name: "secret"},
++			berth.SetWorkload{Namespace: ns, Name: "api", Replicas: 0, Spec: sized(1, 0)},
++			berth.RemoveWorkload{Namespace: ns, Name: "api"},
++		} {
++			w.refused("acme", req, berth.ErrNotFound)
++		}
++	}
++	if pods := w.ok("acme", berth.ListPods{}).([]berth.PodView); len(pods) != 0 {
++		t.Fatalf("acme sees %+v", pods)
++	}
++	w.wantOn("bank", "secret", "plain")
++	w.wantOn("bank", "api-0", "plain")
++	if pods := w.ok("globex", berth.ListPods{}).([]berth.PodView); len(pods) != 2 {
++		t.Fatalf("globex sees %+v", pods)
++	}
++}
++
++func TestUnknownCallerIsDenied(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	w.submit("acme", "shop", "a", sized(1, 0))
++	for _, req := range []berth.Request{
++		berth.ListNodes{},
++		berth.ListPods{},
++		berth.GetPod{Namespace: "shop", Name: "a"},
++		berth.GetPod{Namespace: "nowhere", Name: "a"},
++		berth.Submit{Namespace: "shop", Name: "b", Spec: sized(1, 0)},
++		berth.Delete{Namespace: "shop", Name: "a"},
++	} {
++		w.refused("nobody", req, berth.ErrDenied)
++	}
++	w.refused("nobody", berth.Submit{Namespace: "shop", Name: "", Spec: sized(1, 0)}, berth.ErrInvalid)
++	w.wantOn("shop", "a", "plain")
++	w.refused("", berth.GetPod{Namespace: "shop", Name: "b"}, berth.ErrNotFound)
++}
++
++func TestNodeListShowsOnlyWhatIsVisible(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	w.addNode("vault", "globex", 8)
++	pinned := sized(2, 0)
++	pinned.Node = "plain"
++	w.submit("globex", "bank", "g1", pinned)
++	w.submit("globex", "bank", "g2", sized(2, 0))
++	w.submit("acme", "shop", "a", sized(1, 0))
++	w.wantOn("bank", "g1", "plain")
++	w.wantOn("bank", "g2", "vault")
++	w.wantOn("shop", "a", "plain")
++
++	nodes := w.nodes("acme")
++	if len(nodes) != 1 || nodes[0].Name != "plain" {
++		t.Fatalf("acme sees %+v", nodes)
++	}
++	// Other pods take room, but they are not named.
++	same(t, "free", nodes[0].Free, berth.Res{CPU: 5, Mem: 5})
++	same(t, "pods", nodes[0].Pods, []berth.Ref{{Namespace: "shop", Name: "a"}})
++
++	all := w.nodes("")
++	if len(all) != 2 {
++		t.Fatalf("operator sees %+v", all)
++	}
++	same(t, "pods for the operator", all[0].Pods,
++		[]berth.Ref{{Namespace: "bank", Name: "g1"}, {Namespace: "shop", Name: "a"}})
++}
++
++func TestExplainCoversOnlyVisibleNodes(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("vault", "globex", 8)
++	w.addNode("plain", "", 1)
++	w.submit("acme", "shop", "a", sized(2, 0))
++	same(t, "verdicts for acme", w.explain("acme", "shop", "a"),
++		[]berth.Verdict{{Node: "plain", Reason: berth.NoRoom}})
++	same(t, "verdicts for the operator", w.explain("", "shop", "a"),
++		[]berth.Verdict{{Node: "plain", Reason: berth.NoRoom}, {Node: "vault", Reason: berth.NoDedicated}})
++}
++
++func TestUIDsCountPerNamespace(t *testing.T) {
++	w := twoCustomers(t)
++	for _, name := range []string{"x", "y", "z"} {
++		w.submit("globex", "bank", name, sized(1, 0))
++	}
++	w.submit("acme", "shop", "a", sized(1, 0))
++	w.submit("acme", "shop", "b", sized(1, 0))
++	if a, b := w.get("acme", "shop", "a"), w.get("acme", "shop", "b"); a.UID != 1 || b.UID != 2 {
++		t.Fatalf("UIDs %d and %d", a.UID, b.UID)
++	}
++}
++
++func TestApartOfOtherCustomersDoesNotHinder(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	db := sized(1, 0)
++	db.Labels = map[string]string{"app": "db"}
++	db.Apart = []berth.Label{{Key: "app", Value: "web"}}
++	w.submit("globex", "bank", "db", db)
++	web := sized(1, 0)
++	web.Labels = map[string]string{"app": "web"}
++	web.Apart = []berth.Label{{Key: "app", Value: "db"}}
++	w.submit("acme", "shop", "web", web)
++	w.wantOn("bank", "db", "plain")
++	w.wantOn("shop", "web", "plain")
++}
++
++func TestNearDoesNotFindOtherCustomers(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("plain", "", 8)
++	db := sized(1, 0)
++	db.Labels = map[string]string{"app": "db"}
++	w.submit("globex", "bank", "db", db)
++	web := sized(1, 0)
++	web.Near = []berth.Label{{Key: "app", Value: "db"}}
++	w.submit("acme", "shop", "web", web)
++	w.wantOn("shop", "web", "")
++	same(t, "verdicts", w.explain("acme", "shop", "web"), []berth.Verdict{{Node: "plain", Reason: berth.NoNear}})
++	w.refused("acme", berth.Bind{Namespace: "shop", Name: "web", Node: "plain"}, berth.ErrUnfit)
++}
++
++func TestEvictionNamesItsCauseOnlyToThoseWhoSeeIt(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 4)
++	w.addTenant("globex", "", 0)
++	w.addNamespace("shop", "acme")
++	w.addNamespace("bank", "globex")
++	w.addNode("plain", "", 4)
++	w.submit("globex", "bank", "hog", sized(4, 0))
++	w.submit("acme", "shop", "fair", sized(2, 0))
++	w.wantOn("shop", "fair", "plain")
++	w.wantOn("bank", "hog", "")
++	recorded := []berth.Event{
++		{Seq: 1, Pod: "hog", Kind: berth.Created},
++		{Seq: 2, Pod: "hog", Kind: berth.Placed, Node: "plain"},
++		{Seq: 3, Pod: "hog", Kind: berth.Evicted, Node: "plain", By: berth.Ref{Namespace: "shop", Name: "fair"}},
++	}
++	same(t, "events for the operator", w.events("", "bank"), recorded)
++	recorded[2].By = berth.Ref{}
++	same(t, "events for globex", w.events("globex", "bank"), recorded)
++}
++
++func TestEvictionCauseThatIsGoneIsNotNamed(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addNamespace("web", "acme")
++	w.addNode("n1", "", 4)
++	w.submit("acme", "web", "low", sized(4, 0))
++	w.submit("acme", "web", "high", sized(4, 1))
++	w.wantOn("web", "low", "")
++	w.ok("acme", berth.Delete{Namespace: "web", Name: "high"})
++	for _, e := range w.events("acme", "web") {
++		if e.Kind == berth.Evicted && e.By != (berth.Ref{}) {
++			t.Fatalf("event names a pod that is gone: %+v", e)
++		}
++	}
++	found := false
++	for _, e := range w.events("", "web") {
++		found = found || e.Kind == berth.Evicted && e.By == berth.Ref{Namespace: "web", Name: "high"}
++	}
++	if !found {
++		t.Fatalf("the operator does not see what was recorded: %+v", w.events("", "web"))
++	}
++}
++
++func TestNodeThatChangesHandsChangesSharedUse(t *testing.T) {
++	w := twoCustomers(t)
++	w.addNode("n1", "", 8)
++	w.submit("acme", "shop", "a", sized(2, 0))
++	w.ok("", berth.SetNode{Name: "n1", Tenant: "acme"})
++	w.wantOn("shop", "a", "n1")
++	if u := w.usage("acme", "shop"); u.Shared != (berth.Res{}) {
++		t.Fatalf("usage on a dedicated node: %+v", u)
++	}
++	w.ok("", berth.SetNode{Name: "n1"})
++	if u := w.usage("acme", "shop"); u.Shared != (berth.Res{CPU: 2, Mem: 2}) {
++		t.Fatalf("usage on a shared node: %+v", u)
++	}
++	w.ok("", berth.RemoveNode{Name: "n1"})
++	w.wantOn("shop", "a", "")
++	if u := w.usage("acme", "shop"); u.Shared != (berth.Res{}) {
++		t.Fatalf("usage without a node: %+v", u)
++	}
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tests/quota_rules_test.go /app/tests/quota_rules_test.go
+--- /tmp/.app_before/tests/quota_rules_test.go	1970-01-01 00:00:00.000000000 +0000
++++ /app/tests/quota_rules_test.go	2026-12-28 16:32:47.298922000 +0000
+@@ -0,0 +1,207 @@
++package berth_test
++
++import (
++	"math"
++	"testing"
++
++	"berth"
++)
++
++func quota(cpu, mem, pods int64) berth.Quota {
++	return berth.Quota{Res: berth.Res{CPU: cpu, Mem: mem}, Pods: pods}
++}
++
++func TestInitContainersAreCharged(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 4)
++	w.ok("", berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: quota(4, 4, 8)})
++	w.addNode("plain", "", 16)
++	big := berth.PodSpec{Init: []berth.Res{{CPU: 12, Mem: 1}}, Containers: []berth.Res{{CPU: 1, Mem: 1}}}
++	w.refused("acme", berth.Submit{Namespace: "shop", Name: "big", Spec: big}, berth.ErrQuota)
++	same(t, "usage", w.usage("acme", "shop"), berth.UsageView{})
++
++	w.ok("", berth.SetQuota{Namespace: "shop", Quota: quota(16, 16, 8)})
++	w.submit("acme", "shop", "big", big)
++	want := quota(12, 1, 1)
++	same(t, "usage", w.usage("acme", "shop"), berth.UsageView{Namespace: want, Tenant: want, Shared: want.Res})
++	w.refused("acme", berth.Submit{Namespace: "shop", Name: "more", Spec: sized(5, 0)}, berth.ErrQuota)
++}
++
++func TestEveryTenantAboveSetsALimit(t *testing.T) {
++	w := newWorld(t)
++	w.ok("", berth.AddTenant{Name: "top", Limit: quota(4, 4, 100)})
++	w.addTenant("mid", "top", 0)
++	w.addTenant("leaf", "mid", 0)
++	w.addNamespace("lab", "leaf")
++	w.submit("leaf", "lab", "a", sized(3, 0))
++	w.refused("leaf", berth.Submit{Namespace: "lab", Name: "b", Spec: sized(2, 0)}, berth.ErrQuota)
++	w.refused("leaf", berth.Resize{Namespace: "lab", Name: "a", Containers: []berth.Res{{CPU: 5, Mem: 1}}}, berth.ErrQuota)
++	w.ok("leaf", berth.SetWorkload{Namespace: "lab", Name: "api", Replicas: 3, Spec: sized(1, 0)})
++	pods := w.ok("leaf", berth.ListPods{Namespace: "lab"}).([]berth.PodView)
++	if len(pods) != 2 || pods[0].Name != "a" || pods[1].Name != "api-0" {
++		t.Fatalf("pods: %+v", pods)
++	}
++	if u := w.usage("leaf", "lab"); u.Tenant != quota(4, 4, 2) {
++		t.Fatalf("usage: %+v", u)
++	}
++}
++
++func TestResizeRespectsTenantLimits(t *testing.T) {
++	w := newWorld(t)
++	w.ok("", berth.AddTenant{Name: "acme", Limit: quota(4, 4, 10)})
++	w.addNamespace("shop", "acme")
++	w.submit("acme", "shop", "a", sized(2, 0))
++	w.refused("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 5, Mem: 1}}}, berth.ErrQuota)
++	if u := w.usage("acme", "shop"); u.Namespace != quota(2, 2, 1) || u.Tenant != quota(2, 2, 1) {
++		t.Fatalf("usage: %+v", u)
++	}
++	if v := w.get("acme", "shop", "a"); v.Spec.Containers[0] != (berth.Res{CPU: 2, Mem: 2}) {
++		t.Fatalf("spec: %+v", v.Spec)
++	}
++	w.ok("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 4, Mem: 1}}})
++}
++
++func TestResizeThatRaisesNothingIsAllowed(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addNamespace("shop", "acme")
++	w.submit("acme", "shop", "a", berth.PodSpec{Containers: []berth.Res{{CPU: 3, Mem: 3}}})
++	w.ok("", berth.SetQuota{Namespace: "shop", Quota: quota(1, 1, 1)})
++	w.ok("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 2, Mem: 3}}})
++	w.refused("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 1, Mem: 4}}}, berth.ErrQuota)
++	w.ok("", berth.SetQuota{Namespace: "shop", Quota: roomy})
++	w.ok("", berth.SetTenant{Name: "acme", Limit: quota(1, 1, 1)})
++	w.ok("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 1, Mem: 3}}})
++	w.refused("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: 2, Mem: 3}}}, berth.ErrQuota)
++	if u := w.usage("acme", "shop"); u.Tenant != quota(1, 3, 1) {
++		t.Fatalf("usage: %+v", u)
++	}
++}
++
++func TestMovingANamespaceRespectsLimits(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.ok("", berth.AddTenant{Name: "globex", Limit: quota(2, 100, 100)})
++	w.addTenant("team", "acme", 0)
++	w.addNamespace("shop", "acme")
++	w.submit("acme", "shop", "a", sized(3, 0))
++	w.refused("", berth.MoveNamespace{Namespace: "shop", Tenant: "globex"}, berth.ErrQuota)
++	w.get("acme", "shop", "a")
++	w.refused("globex", berth.GetPod{Namespace: "shop", Name: "a"}, berth.ErrNotFound)
++	if u := w.usage("", "shop"); u.Tenant != quota(3, 3, 1) {
++		t.Fatalf("usage: %+v", u)
++	}
++
++	// acme is above team, so moving there raises no charge of acme.
++	w.ok("", berth.SetTenant{Name: "acme", Limit: quota(0, 0, 0)})
++	w.ok("", berth.MoveNamespace{Namespace: "shop", Tenant: "team"})
++	w.get("team", "shop", "a")
++}
++
++func TestMovingATenantRespectsEveryNewLimit(t *testing.T) {
++	w := newWorld(t)
++	w.ok("", berth.AddTenant{Name: "top", Limit: quota(2, 100, 100)})
++	w.addTenant("mid", "top", 0)
++	w.addTenant("team", "", 0)
++	w.addNamespace("lab", "team")
++	w.addNamespace("high", "top")
++	w.submit("team", "lab", "a", sized(3, 0))
++	w.refused("", berth.MoveTenant{Name: "team", Parent: "mid"}, berth.ErrQuota)
++	same(t, "usage of top", w.usage("", "high"), berth.UsageView{})
++	if pods := w.ok("top", berth.ListPods{}).([]berth.PodView); len(pods) != 0 {
++		t.Fatalf("top sees %+v", pods)
++	}
++}
++
++func TestFinishedPodsAreNotChargedTwice(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.ok("", berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: quota(100, 100, 2)})
++	w.addNamespace("other", "acme")
++	w.addNode("n1", "", 100)
++	w.submit("acme", "shop", "a", sized(1, 0))
++	w.submit("acme", "other", "x", sized(1, 0))
++	w.ok("", berth.Finish{Namespace: "shop", Name: "a"})
++	w.ok("acme", berth.Delete{Namespace: "shop", Name: "a"})
++	same(t, "namespace usage", w.usage("acme", "shop").Namespace, berth.Quota{})
++	w.submit("acme", "shop", "b", sized(1, 0))
++	w.submit("acme", "shop", "c", sized(1, 0))
++	w.refused("acme", berth.Submit{Namespace: "shop", Name: "d", Spec: sized(1, 0)}, berth.ErrQuota)
++
++	w.ok("", berth.Finish{Namespace: "shop", Name: "b"})
++	w.ok("", berth.RemoveNamespace{Namespace: "shop"})
++	want := quota(1, 1, 1)
++	same(t, "usage after removal", w.usage("acme", "other"), berth.UsageView{Namespace: want, Tenant: want, Shared: want.Res})
++}
++
++func TestWorkloadsRespectQuotas(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.ok("", berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: quota(3, 3, 10)})
++	w.ok("acme", berth.SetWorkload{Namespace: "shop", Name: "api", Replicas: 5, Spec: sized(1, 0)})
++	if pods := w.ok("acme", berth.ListPods{Namespace: "shop"}).([]berth.PodView); len(pods) != 3 {
++		t.Fatalf("pods: %+v", pods)
++	}
++	w.ok("", berth.SetQuota{Namespace: "shop", Quota: quota(5, 5, 10)})
++	pods := w.ok("acme", berth.ListPods{Namespace: "shop"}).([]berth.PodView)
++	if len(pods) != 5 || pods[4].Name != "api-4" {
++		t.Fatalf("pods: %+v", pods)
++	}
++}
++
++func TestHugeRequestsAreRefused(t *testing.T) {
++	w := newWorld(t)
++	w.ok("", berth.AddTenant{Name: "acme", Limit: widest})
++	w.ok("", berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: widest})
++	most := berth.Res{CPU: math.MaxInt64, Mem: 1}
++	w.refused("acme", berth.Submit{Namespace: "shop", Name: "a",
++		Spec: berth.PodSpec{Containers: []berth.Res{most, {CPU: 1, Mem: 1}}}}, berth.ErrQuota)
++	w.ok("acme", berth.SetWorkload{Namespace: "shop", Name: "api", Replicas: 1,
++		Spec: berth.PodSpec{Containers: []berth.Res{most, most}}})
++	if pods := w.ok("acme", berth.ListPods{}).([]berth.PodView); len(pods) != 0 {
++		t.Fatalf("pods: %+v", pods)
++	}
++	w.submit("acme", "shop", "a", berth.PodSpec{Containers: []berth.Res{most}})
++	w.refused("acme", berth.Submit{Namespace: "shop", Name: "b", Spec: sized(1, 0)}, berth.ErrQuota)
++	w.refused("acme", berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{most, most}}, berth.ErrQuota)
++	if u := w.usage("acme", "shop"); u.Namespace != (berth.Quota{Res: most, Pods: 1}) {
++		t.Fatalf("usage: %+v", u)
++	}
++}
++
++func TestNegativeQuantitiesAreInvalid(t *testing.T) {
++	w := newWorld(t)
++	w.addTenant("acme", "", 0)
++	w.addNamespace("shop", "acme")
++	w.submit("acme", "shop", "a", sized(1, 0))
++	hidden := []berth.Res{{CPU: -1, Mem: 1}, {CPU: 5, Mem: 5}}
++	for _, req := range []berth.Request{
++		berth.Submit{Namespace: "shop", Name: "b", Spec: berth.PodSpec{Containers: hidden}},
++		berth.Submit{Namespace: "shop", Name: "b", Spec: berth.PodSpec{
++			Init: []berth.Res{{CPU: 0, Mem: -1}}, Containers: []berth.Res{{CPU: 1, Mem: 1}}}},
++		berth.Resize{Namespace: "shop", Name: "a", Containers: hidden},
++		berth.Resize{Namespace: "shop", Name: "a", Containers: []berth.Res{{CPU: -1, Mem: -1}}},
++		berth.SetWorkload{Namespace: "shop", Name: "api", Replicas: 1, Spec: berth.PodSpec{Containers: hidden}},
++	} {
++		w.refused("acme", req, berth.ErrInvalid)
++	}
++	if pods := w.ok("acme", berth.ListPods{}).([]berth.PodView); len(pods) != 1 || pods[0].Spec.Containers[0].CPU != 1 {
++		t.Fatalf("pods: %+v", pods)
++	}
++}
++
++func TestFullNodeStaysFull(t *testing.T) {
++	w := newWorld(t)
++	for _, name := range []string{"acme", "globex"} {
++		w.ok("", berth.AddTenant{Name: name, Limit: widest})
++	}
++	w.ok("", berth.AddNamespace{Name: "shop", Tenant: "acme", Quota: widest})
++	w.ok("", berth.AddNamespace{Name: "bank", Tenant: "globex", Quota: widest})
++	w.ok("", berth.AddNode{Name: "plain", Capacity: berth.Res{CPU: math.MaxInt64, Mem: math.MaxInt64}})
++	w.submit("acme", "shop", "a", berth.PodSpec{Containers: []berth.Res{{CPU: math.MaxInt64, Mem: 1}}})
++	w.submit("globex", "bank", "b", sized(1, 0))
++	w.wantOn("shop", "a", "plain")
++	w.wantOn("bank", "b", "")
++	same(t, "verdicts", w.explain("globex", "bank", "b"), []berth.Verdict{{Node: "plain", Reason: berth.NoRoom}})
++	w.refused("globex", berth.Bind{Namespace: "bank", Name: "b", Node: "plain"}, berth.ErrUnfit)
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/together.go /app/together.go
+--- /tmp/.app_before/together.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/together.go	2026-12-28 16:26:10.967207011 +0000
+@@ -2,26 +2,68 @@
+ 
+ import (
+ 	"cmp"
++	"maps"
+ 	"slices"
++	"strconv"
++	"strings"
+ )
+ 
+ // The pods of a workload with Together are placed by the scheduler all or none.
+ 
+-// tryTogether tries first and the other queued pods of its workload in one go.
+-// If one of them finds no place, the others give theirs back.
++// tryTogether tries first and the other queued pods of its workload in one go,
++// the lowest number first. If one of them finds no place, all that was done for
++// them is taken back, events included.
+ func (c *Cluster) tryTogether(first *pod, q queue) {
+ 	pods := append(q.takeWorkload(first), first)
+-	slices.SortFunc(pods, func(a, b *pod) int { return cmp.Compare(a.uid, b.uid) })
+-	for i, p := range pods {
+-		if c.try(p) {
++	slices.SortFunc(pods, func(a, b *pod) int { return cmp.Compare(number(a), number(b)) })
++	marks := map[*namespace]int{}
++	for ns := range maps.Values(c.namespaces) {
++		marks[ns] = len(ns.events)
++	}
++	type step struct {
++		p       *pod
++		n       *node
++		victims []*pod
++	}
++	var done []step
++	for _, p := range pods {
++		n, victims := c.try(p)
++		if n != nil {
++			done = append(done, step{p, n, victims})
+ 			continue
+ 		}
+-		for _, placed := range pods[:i] {
+-			if placed.node != nil {
+-				vacate(placed)
+-				placed.phase = Pending
++		for _, s := range slices.Backward(done) {
++			vacate(s.p)
++			s.p.phase = Pending
++			for _, v := range s.victims {
++				occupy(v, s.n)
++				v.phase = Running
+ 			}
+ 		}
++		for ns, length := range marks {
++			ns.events = ns.events[:length]
++		}
+ 		return
+ 	}
+ }
++
++// number returns the number of a pod in its workload.
++func number(p *pod) int {
++	n, _ := strconv.Atoi(strings.TrimPrefix(p.name, p.workload+"-"))
++	return n
++}
++
++// incomplete says whether p belongs to a workload with Together that does not
++// own all its pods, so that none of them may be placed.
++func (c *Cluster) incomplete(p *pod) bool {
++	w := c.workloadOf(p)
++	if w == nil || !w.together {
++		return false
++	}
++	for i := range w.replicas {
++		if q := p.ns.pods[p.workload+"-"+strconv.Itoa(i)]; q == nil || q.workload != p.workload {
++			return true
++		}
++	}
++	return false
++}
+diff -ruN -x target -x __pycache__ /tmp/.app_before/tree.go /app/tree.go
+--- /tmp/.app_before/tree.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/tree.go	2026-12-28 16:25:49.369207001 +0000
+@@ -12,10 +12,40 @@
+ 	return false
+ }
+ 
+-// root returns the tenant at the top of the tree of t.
+-func (t *tenant) root() *tenant {
+-	for t.parent != nil {
+-		t = t.parent
++// highestApart returns the highest tenant that covers t but not other, or nil
++// if t covers other.
++func highestApart(t, other *tenant) *tenant {
++	var top *tenant
++	for ; t != nil && !other.coveredBy(t.name); t = t.parent {
++		top = t
++	}
++	return top
++}
++
++// topDown walks from the roots down: of the tenants on a level that cover one
++// for which has is true, it takes the first by before, and returns it if has is
++// true for it; otherwise it goes on with the tenants directly below it. It
++// returns nil if has is true for no tenant.
++func (c *Cluster) topDown(has func(*tenant) bool, before func(a, b *tenant) bool) *tenant {
++	active := map[*tenant]bool{}
++	for _, t := range c.tenants {
++		if has(t) {
++			for u := t; u != nil && !active[u]; u = u.parent {
++				active[u] = true
++			}
++		}
++	}
++	var above *tenant
++	for {
++		var turn *tenant
++		for _, t := range c.tenants {
++			if t.parent == above && active[t] && (turn == nil || before(t, turn)) {
++				turn = t
++			}
++		}
++		if turn == nil || has(turn) {
++			return turn
++		}
++		above = turn
+ 	}
+-	return t
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/validate.go /app/validate.go
+--- /tmp/.app_before/validate.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/validate.go	2026-12-28 16:26:38.391836010 +0000
+@@ -32,7 +32,7 @@
+ 	case Submit:
+ 		ok = named(r.Namespace, r.Name) && validSpec(r.Spec)
+ 	case Resize:
+-		ok = named(r.Namespace, r.Name) && len(r.Containers) > 0
++		ok = named(r.Namespace, r.Name) && validContainers(r.Containers)
+ 	case Bind:
+ 		ok = named(r.Namespace, r.Name, r.Node)
+ 	case Finish:
+@@ -73,13 +73,17 @@
+ 	return validRes(q.Res) && q.Pods >= 0
+ }
+ 
++func allValid(all []Res) bool {
++	return !slices.ContainsFunc(all, func(r Res) bool { return !validRes(r) })
++}
++
+ func validContainers(containers []Res) bool {
+-	return len(containers) > 0 && validRes(sum(containers))
++	return len(containers) > 0 && allValid(containers)
+ }
+ 
+ func validSpec(s PodSpec) bool {
+ 	emptyKey := func(l Label) bool { return l.Key == "" }
+-	return validContainers(s.Containers) &&
++	return validContainers(s.Containers) && allValid(s.Init) &&
+ 		!slices.ContainsFunc(s.Near, emptyKey) &&
+ 		!slices.ContainsFunc(s.Apart, emptyKey)
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/views.go /app/views.go
+--- /tmp/.app_before/views.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/views.go	2026-12-28 16:26:38.394836010 +0000
+@@ -12,9 +12,25 @@
+ 	return who.Tenant == "" || t.coveredBy(who.Tenant)
+ }
+ 
++// seesNode says whether the caller sees n: a shared node, or one dedicated to a
++// tenant that the caller covers or that is above it.
+ func (c *Cluster) seesNode(who Caller, n *node) bool {
+-	t := c.tenants[who.Tenant]
+-	return t == nil || c.mayUse(n, t)
++	if who.Tenant == "" || n.tenant == "" {
++		return true
++	}
++	return c.tenants[n.tenant].coveredBy(who.Tenant) || c.tenants[who.Tenant].coveredBy(n.tenant)
++}
++
++// seesNodeNamed and seesPodNamed say whether something the caller sees has the
++// name now.
++func (c *Cluster) seesNodeNamed(who Caller, name string) bool {
++	n := c.nodes[name]
++	return n != nil && c.seesNode(who, n)
++}
++
++func (c *Cluster) seesPodNamed(who Caller, ref Ref) bool {
++	ns := c.namespaces[ref.Namespace]
++	return ns != nil && seesTenant(who, ns.tenant) && ns.pods[ref.Name] != nil
+ }
+ 
+ func (c *Cluster) getPod(who Caller, r GetPod) (PodView, error) {
+@@ -54,7 +70,9 @@
+ 		}
+ 		pods := []Ref{}
+ 		for p := range n.pods {
+-			pods = append(pods, p.ref())
++			if seesTenant(who, p.ns.tenant) {
++				pods = append(pods, p.ref())
++			}
+ 		}
+ 		slices.SortFunc(pods, byName)
+ 		views = append(views, nodeView(n, pods))
+@@ -67,7 +85,20 @@
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return ns.events, nil
++	events := append([]Event{}, ns.events...)
++	if who.Tenant == "" {
++		return events, nil
++	}
++	for i := range events {
++		e := &events[i]
++		if !c.seesNodeNamed(who, e.Node) {
++			e.Node = ""
++		}
++		if !c.seesPodNamed(who, e.By) {
++			e.By = Ref{}
++		}
++	}
++	return events, nil
+ }
+ 
+ func (c *Cluster) getUsage(who Caller, r GetUsage) (UsageView, error) {
+@@ -88,7 +119,9 @@
+ 	}
+ 	verdicts := []Verdict{}
+ 	for _, name := range slices.Sorted(maps.Keys(c.nodes)) {
+-		verdicts = append(verdicts, Verdict{Node: name, Reason: c.reason(p, c.nodes[name], nil)})
++		if n := c.nodes[name]; c.seesNode(who, n) {
++			verdicts = append(verdicts, Verdict{Node: name, Reason: c.reason(p, n, nil)})
++		}
+ 	}
+ 	return verdicts, nil
+ }
+diff -ruN -x target -x __pycache__ /tmp/.app_before/workloads.go /app/workloads.go
+--- /tmp/.app_before/workloads.go	2026-12-28 16:18:36.465710009 +0000
++++ /app/workloads.go	2026-12-28 16:26:38.390836010 +0000
+@@ -50,10 +50,11 @@
+ 	return c.workloads[Ref{Namespace: p.ns.name, Name: p.workload}]
+ }
+ 
+-// trim deletes the pods of the workload from the given number up.
++// trim deletes the pods the workload owns from the given number up. Pods of the
++// same name that it does not own stay.
+ func trim(ns *namespace, workload string, from int) {
+ 	for i := from; i < maxReplicas; i++ {
+-		if p := ns.pods[workload+"-"+strconv.Itoa(i)]; p != nil {
++		if p := ns.pods[workload+"-"+strconv.Itoa(i)]; p != nil && p.workload == workload {
+ 			remove(p)
+ 		}
+ 	}
+@@ -69,11 +70,13 @@
+ 	}
+ }
+ 
++// fill creates the missing pods that a Submit would be allowed to create.
+ func (c *Cluster) fill(ns *namespace, name string, w *workload) {
++	request, ok := requestOf(w.spec.Init, w.spec.Containers)
+ 	for i := range w.replicas {
+ 		podName := name + "-" + strconv.Itoa(i)
+-		if ns.pods[podName] == nil && ns.charged.Pods < ns.quota.Pods {
+-			c.create(ns, podName, w.spec).workload = name
++		if ns.pods[podName] == nil && ok && ns.affords(Quota{Res: request, Pods: 1}) {
++			c.create(ns, podName, w.spec, request).workload = name
+ 		}
+ 	}
+ }

@@ -1,0 +1,10 @@
+gemini-3.1-pro-preview-1 error
+gemini-3.1-pro-preview-2 valid {'reward': 0.1125, 'code_quality': 0.0, 'test_quality': 11.25, 'scope': 0.0, 'style': 0.0, 'blocked': 0, 'resolved': 0}
+gemini-3.1-pro-preview-3 valid {'reward': 0.2125, 'code_quality': 3.33, 'test_quality': 11.25, 'scope': 3.33, 'style': 3.33, 'blocked': 0, 'resolved': 0}
+not started: none
+gemini-3.1-pro-preview-1 valid {'reward': 0.2062, 'code_quality': 3.33, 'test_quality': 10.62, 'scope': 3.33, 'style': 3.33, 'blocked': 0, 'resolved': 0}
+not started: none
+gpt-5.6-sol-1 valid {'reward': 0.9437, 'code_quality': 25.0, 'test_quality': 19.38, 'scope': 25.0, 'style': 25.0, 'blocked': 0, 'resolved': 1}
+gpt-5.6-sol-2 valid {'reward': 0.9, 'code_quality': 23.33, 'test_quality': 20.0, 'scope': 23.33, 'style': 23.33, 'blocked': 0, 'resolved': 0}
+gpt-5.6-sol-3 valid {'reward': 0.875, 'code_quality': 23.33, 'test_quality': 17.5, 'scope': 23.33, 'style': 23.33, 'blocked': 0, 'resolved': 0}
+not started: none
